@@ -1,0 +1,28 @@
+*.iml
+.gradle
+.kotlin
+/local.properties
+/.idea/caches
+/.idea/libraries
+/.idea/modules.xml
+/.idea/workspace.xml
+/.idea/navEditor.xml
+/.idea/assetWizardSettings.xml
+.DS_Store
+/build
+/captures
+.externalNativeBuild
+.cxx
+local.properties
+.env
+debug.keystore
+# Obinot Local: fuentes de los motores (las baja tools/fetch-engines.sh)
+/third_party/llama.cpp
+/third_party/whisper.cpp
+# Runa: clave de release (NUNCA subir)
+keystore.properties
+*.jks
+*.keystore
+# Runa: salidas de compilación de todos los módulos y APKs publicados
+build/
+/dist

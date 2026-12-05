@@ -1,0 +1,108 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+          xmlns:tools="http://schemas.android.com/tools">
+
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.WRITE_SETTINGS" />
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE" />
+    <!-- Obinot Local: descarga de modelos de IA en segundo plano. -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
+
+    <!-- Needed by the native audio picker (MediaStore query). Without these the
+         cursor comes back empty and the sheet shows "no audio files found". -->
+    <uses-permission android:name="android.permission.READ_MEDIA_AUDIO" />
+    <uses-permission
+        android:name="android.permission.READ_EXTERNAL_STORAGE"
+        android:maxSdkVersion="32" />
+
+    <application
+        android:name=".BinotApplication"
+        android:allowBackup="true"
+        android:dataExtractionRules="@xml/data_extraction_rules"
+        android:fullBackupContent="@xml/backup_rules"
+        android:icon="@mipmap/ic_launcher"
+        android:label="@string/app_name"
+        android:supportsRtl="true"
+        android:enableOnBackInvokedCallback="true"
+        android:localeConfig="@xml/locales_config"
+        android:theme="@style/Theme.Obinot">
+
+        <activity
+            android:name=".MainActivity"
+            android:exported="true"
+            android:launchMode="singleTask"
+            android:configChanges="locale|layoutDirection"
+            android:label="@string/app_name"
+            android:theme="@style/Theme.Obinot.Splash">
+
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+
+            <!-- Filter 1: Tangkap dari File Manager lokal (file://) yang ekstensi-nya .binot -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="file" />
+                <data android:host="*" />
+                <data android:pathPattern=".*\\.binot" />
+            </intent-filter>
+
+            <!-- Filter 2: Tangkap dari WhatsApp/Telegram/Google Drive (content://) -->
+            <!-- Karena aplikasi luar menyamarkan nama file, kita tangkap tipe MIME-nya -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="content" />
+                <data android:mimeType="application/zip" />
+                <data android:mimeType="application/x-zip-compressed" />
+                <data android:mimeType="application/octet-stream" />
+            </intent-filter>
+
+        </activity>
+        <!-- Crash screen. Se lanza desde CrashHandler en un proceso nuevo
+             después de matar el proceso original. exported="false" porque
+             solo la lanzamos desde adentro de la app. -->
+        <activity
+            android:name=".CrashActivity"
+            android:exported="false"
+            android:launchMode="singleInstance"
+            android:excludeFromRecents="true"
+            android:process=":crash"
+            android:configChanges="orientation|screenSize|keyboardHidden|uiMode|locale|layoutDirection"
+            android:theme="@style/Theme.Obinot" />
+
+
+        <!-- FileProvider: Syarat mutlak Android 7+ buat nge-share file ke app luar -->
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.fileprovider"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/provider_paths" />
+            </provider>
+
+            <!-- Foreground service that keeps recording alive with the screen off or the app backgrounded. -->
+            <service
+                android:name=".utils.RecordingService"
+                android:exported="false"
+                android:foregroundServiceType="microphone" />
+
+            <!-- Obinot Local: mantiene viva la descarga de modelos con notificación de progreso. -->
+            <service
+                android:name=".ai.ModelDownloadService"
+                android:exported="false"
+                android:foregroundServiceType="dataSync" />
+
+            </application>
+
+        </manifest>
