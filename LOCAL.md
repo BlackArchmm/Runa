@@ -1,7 +1,7 @@
 <p align="center">
   <img src="https://img.shields.io/badge/%E1%9A%B1-Runa-0e7490?style=for-the-badge&logo=android&logoColor=white" />
   <img src="https://img.shields.io/badge/IA-100%25%20on--device-2ea44f?style=for-the-badge" />
-  <img src="https://img.shields.io/badge/Paso-9b-orange?style=for-the-badge" />
+  <img src="https://img.shields.io/badge/v1.0.0-publicada-2ea44f?style=for-the-badge" />
   <img src="https://img.shields.io/badge/Build-Parrot%20OS-00b4d8?style=for-the-badge&logo=linux&logoColor=white" />
 </p>
 
@@ -30,7 +30,7 @@ Fork de **[Obinot](https://github.com/LexicoON/Obinot)** (notas de voz con IA) q
 | 7️⃣ | Liberar RAM, español de España, textos de nube, 4B reformula | ✅ |
 | 8️⃣ | Onboarding sin API key + progreso y cancelar + resumen más corto | ✅ |
 | 9️⃣a | Anti-bucle al Ordenar, quién/cuándo/conclusión, bandera 🇪🇸 | ✅ |
-| 9️⃣b | README + clave release + publicar en GitHub (`v1.0.0`) | 🟡 Ahora |
+| 9️⃣b | README + clave release + publicar en GitHub (`v1.0.0`) | ✅ |
 
 ---
 
