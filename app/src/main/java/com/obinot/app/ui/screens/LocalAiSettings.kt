@@ -193,14 +193,15 @@ fun LocalAiSettingsContent() {
             Column(Modifier.weight(1f)) {
                 Text("Notas cortas: solo ordenar", style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold)
                 Text(
-                    "Con Resumir o Analizar, las notas de menos de $shortWords palabras solo se ordenan. Un modelo pequeño tiende a inventar cuando hay poco texto.",
+                    if (shortOnly) "Con Resumir o Analizar, las notas de menos de $shortWords palabras solo se ordenan."
+                    else "Apagado: las notas cortas también se resumen o analizan, en versión breve (1-2 frases) para no inventar.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
             Switch(checked = shortOnly, onCheckedChange = { shortOnly = it; LocalModels.setShortNotesTidyOnly(context, it) })
         }
-        if (shortOnly) {
+        run {
             Spacer(Modifier.height(6.dp))
             FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 LocalModels.SHORT_NOTE_OPTIONS.forEach { n ->
@@ -211,7 +212,7 @@ fun LocalAiSettingsContent() {
                     )
                 }
             }
-            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().padding(top = 4.dp)) {
+            if (shortOnly) Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().padding(top = 4.dp)) {
                 Text(
                     "Mostrar aviso \"Nota corta\" en la nota",
                     style = MaterialTheme.typography.bodyMedium,

@@ -164,7 +164,7 @@ object LocalModels {
 
     /** Notas cortas: con Resumir/Analizar, solo ordenar por debajo de N palabras (evita inventar). */
     val SHORT_NOTE_OPTIONS = listOf(30, 60, 100)
-    fun shortNotesTidyOnly(ctx: Context) = prefs(ctx).getBoolean("short_tidy_only", true)
+    fun shortNotesTidyOnly(ctx: Context) = prefs(ctx).getBoolean("short_tidy_only", false)
     fun setShortNotesTidyOnly(ctx: Context, v: Boolean) { prefs(ctx).edit().putBoolean("short_tidy_only", v).apply() }
     fun shortNoteWords(ctx: Context) = prefs(ctx).getInt("short_words", 60)
     fun setShortNoteWords(ctx: Context, v: Int) { prefs(ctx).edit().putInt("short_words", v).apply() }
@@ -365,10 +365,12 @@ object LocalModels {
         }
     }
 
-    private fun onUnmeteredNetwork(ctx: Context): Boolean {
-        val cm = ctx.getSystemService(ConnectivityManager::class.java) ?: return false
-        val caps = cm.getNetworkCapabilities(cm.activeNetwork) ?: return false
-        return caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_METERED)
+    private fun onUnmeteredNetwork(ctx: Context): Boolean = try {
+        val cm = ctx.getSystemService(ConnectivityManager::class.java)
+        val caps = cm?.getNetworkCapabilities(cm.activeNetwork)
+        caps?.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_METERED) ?: false
+    } catch (_: SecurityException) {
+        true // Sin permiso para mirar la red: no bloqueamos la descarga por ello.
     }
 
     fun sha256(f: File): String {

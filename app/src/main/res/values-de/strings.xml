@@ -7,10 +7,10 @@
     <!-- ============================================================ -->
 
     <string name="recording_mode_title">Aufnahmemodus</string>
-    <string name="mode_fast">Schnell (Google)</string>
-    <string name="mode_accurate">Genau (Gemini)</string>
+    <string name="mode_fast">Schnell (Handy-Erkennung)</string>
+    <string name="mode_accurate">Genau (Whisper, auf dem Gerät)</string>
     <string name="mode_info_title">Aufnahmemodi</string>
-    <string name="mode_info_desc">Schnell (Google):\nSchneller, akkuschonend, mittlere Genauigkeit. Echtzeit-Transkription.\n\nGenau (Gemini):\nHöhere Genauigkeit, benötigt Internet. Die Transkription läuft später, wenn du die Notiz öffnest. Live-Transkription ist deaktiviert.</string>
+    <string name="mode_info_desc">Schnell (Handy-Erkennung):\nNutzt die Spracherkennung des Telefons (kann Google und Internet nutzen). Live-Text, Audio wird nicht gespeichert.\n\nGenau (Whisper, auf dem Gerät):\nEmpfohlen. Nimmt das Audio auf und transkribiert es beim Öffnen der Notiz mit Whisper auf deinem Handy. Funktioniert offline.</string>
     <string name="direct_record_live_text">Direkter Aufnahmemodus ist aktiv.\nLive-Transkription ist deaktiviert.</string>
     <string name="pending_transcription_text">Transkription ausstehend</string>
 
@@ -428,7 +428,7 @@
     <string name="settings_output_format">Ausgabeformat</string>
     <string name="settings_save_apply_all">Speichern &amp; auf alle Notizen anwenden</string>
     <string name="settings_auto_process">Auto-Verarbeitung</string>
-    <string name="settings_auto_process_desc">Verarbeitet Notizen mit KI, sobald sie bereit sind.</string>
+    <string name="settings_auto_process_desc">Beim Öffnen einer Notiz automatisch mit KI ordnen oder zusammenfassen. Aus: nur transkribieren, die Schaltfläche Analysieren erscheint (schneller auf langsamen Handys).</string>
 
     <string name="settings_section_recording">Aufnahme</string>
     <string name="settings_recording_subtitle">Aufnahmemodus, Kompression, Transkription</string>
@@ -511,7 +511,7 @@
     <string name="settings_dialog_fast_title">Schneller Modus</string>
     <string name="settings_dialog_fast_body">Nutzt die integrierte Spracherkennung deines Telefons. Schnell und akkuschonend, aber die Genauigkeit variiert je nach Gerät und Sprache. Audio wird nicht gespeichert.</string>
     <string name="settings_dialog_accurate_title">Genauer Modus</string>
-    <string name="settings_dialog_accurate_body">Nimmt das komplette Audio auf und sendet es an die KI (Gemini oder Groq) für eine genaue Transkription. Benötigt Internetverbindung und wird beim Öffnen der Notiz verarbeitet. Audio wird auf deinem Gerät gespeichert.</string>
+    <string name="settings_dialog_accurate_body">Nimmt das komplette Audio auf und transkribiert es beim Öffnen der Notiz mit Whisper (lokale KI) auf deinem Handy. Funktioniert offline. Audio wird auf deinem Gerät gespeichert.</string>
 
     <string name="settings_dialog_providers">KI-Anbieter</string>
     <string name="settings_dialog_gemini_title">Google Gemini</string>
@@ -659,4 +659,5 @@
     <string name="settings_blur">Milchglas-Unschärfe</string>
     <string name="settings_blur_desc">Live-Milchglaseffekt auf Leisten und Menüs. Ausschalten spart Akku bei älteren Geräten.</string>
     <string name="error_audio_cannot_fit_groq">Auch komprimiert passt dieses Audio nicht zu Groq. Wechsle zu Gemini oder Dynamisch.</string>
+    <string name="record_call_active">Ein Anruf oder Videoanruf ist aktiv: Das Mikrofon ist belegt. Nimm nach dem Auflegen auf.</string>
 </resources>

@@ -7,10 +7,10 @@
     <!-- ============================================================ -->
 
     <string name="recording_mode_title">Recording Mode</string>
-    <string name="mode_fast">Fast (Google)</string>
-    <string name="mode_accurate">Accurate (Gemini)</string>
+    <string name="mode_fast">Fast (phone recognizer)</string>
+    <string name="mode_accurate">Accurate (Whisper, on-device)</string>
     <string name="mode_info_title">Recording Modes</string>
-    <string name="mode_info_desc">Fast (Google):\nFaster, battery efficient, moderate accuracy. Real-time transcription.\n\nAccurate (Gemini):\nHigher accuracy, requires internet. Transcription processes later when you open the note. Live transcription is disabled.</string>
+    <string name="mode_info_desc">Fast (phone recognizer):\nUses the phone\'s speech recognizer (may use Google and the internet). Live text, audio is not saved.\n\nAccurate (Whisper, on-device):\nRecommended. Records the audio and transcribes it on your phone with Whisper when you open the note. Works offline.</string>
     <string name="direct_record_live_text">Direct recording mode is active.\nLive transcription is disabled.</string>
     <string name="pending_transcription_text">Pending Transcription</string>
 
@@ -428,7 +428,7 @@
     <string name="settings_output_format">Output Format</string>
     <string name="settings_save_apply_all">Save &amp; Apply to All Notes</string>
     <string name="settings_auto_process">Auto-process</string>
-    <string name="settings_auto_process_desc">Process notes with AI as soon as they\'re ready.</string>
+    <string name="settings_auto_process_desc">When you open a note, tidy/summarize it with AI automatically. Off: it is only transcribed and the Analyze button appears (faster on slow phones).</string>
 
     <string name="settings_section_recording">Recording</string>
     <string name="settings_recording_subtitle">Recording mode, compression, transcription</string>
@@ -511,7 +511,7 @@
     <string name="settings_dialog_fast_title">Fast Mode</string>
     <string name="settings_dialog_fast_body">Uses your phone\'s built-in speech recognition. Fast and battery-efficient, but accuracy varies by device and language. Audio is not saved.</string>
     <string name="settings_dialog_accurate_title">Accurate Mode</string>
-    <string name="settings_dialog_accurate_body">Records the full audio and sends it to the AI (Gemini or Groq) for accurate transcription. Requires an internet connection and processes when you open the note. Audio is saved on your device.</string>
+    <string name="settings_dialog_accurate_body">Records the full audio and transcribes it on your phone with Whisper (on-device AI) when you open the note. Works offline. Audio is saved on your device.</string>
 
     <string name="settings_dialog_providers">AI Providers</string>
     <string name="settings_dialog_gemini_title">Google Gemini</string>
@@ -659,4 +659,5 @@
     <string name="settings_blur">Frosted blur</string>
     <string name="settings_blur_desc">Live frosted glass effect on bars and menus. Turn off to save battery on older phones.</string>
     <string name="error_audio_cannot_fit_groq">Even compressed, this audio won\'t fit Groq. Switch to Gemini or Dynamic.</string>
+    <string name="record_call_active">There is an active call or video call: the microphone is busy. Record when you hang up.</string>
 </resources>

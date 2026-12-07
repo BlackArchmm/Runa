@@ -100,6 +100,15 @@ class RecordViewModel(
             _isPaused.value = false
             RecordingService.stop(appContext)
         } else {
+            // Runa: en llamada o videollamada (WhatsApp, Meet…) Android da el micro a esa app y
+            // aquí se grabaría silencio. Avisamos en vez de grabar una nota vacía.
+            if (isCallActive()) {
+                android.widget.Toast.makeText(
+                    appContext, appContext.getString(com.obinot.app.R.string.record_call_active),
+                    android.widget.Toast.LENGTH_LONG
+                ).show()
+                return
+            }
             _isPaused.value = false
             pendingAudioPath = null
             // Leer el flag de live transcript para pasárselo al manager.
@@ -117,6 +126,12 @@ class RecordViewModel(
             maybeStartBackgroundService()
         }
     }
+
+    private fun isCallActive(): Boolean = try {
+        val am = appContext.getSystemService(android.media.AudioManager::class.java)
+        am?.mode == android.media.AudioManager.MODE_IN_CALL ||
+            am?.mode == android.media.AudioManager.MODE_IN_COMMUNICATION
+    } catch (_: Exception) { false }
 
     fun stopRecordingInstant() {
         pendingAudioPath = audioRecorderManager.stopRecording()

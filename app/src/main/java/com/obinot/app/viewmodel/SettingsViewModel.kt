@@ -132,7 +132,7 @@ class SettingsViewModel(
     val recordMode: StateFlow<Int> = settingsRepository.recordModeFlow.stateIn(
         scope = viewModelScope,
         started = SharingStarted.WhileSubscribed(5000),
-        initialValue = 0
+        initialValue = 1
     )
 
     val aiProvider: StateFlow<Int> = settingsRepository.aiProviderFlow.stateIn(

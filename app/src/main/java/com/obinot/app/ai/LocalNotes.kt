@@ -27,7 +27,7 @@ object LocalNotes {
 
     private const val GROUND_RULES = """RULES (most important first):
 1. Use ONLY information that is explicitly in the transcript. NEVER add ideas, interpretations, motives, conclusions or details the speaker did not say.
-2. Keep negations and conditions EXACTLY ("without X we cannot do Y" must stay "without X we cannot do Y"). Never invert or soften the meaning.
+2. Keep negations and conditions EXACTLY ("without X we cannot do Y" must stay "without X we cannot do Y"). Never invert or soften the meaning. A repeated "no, no" is still ONE negation ("X no, no, it wasn't" means it was NOT).
 3. Prefer the speaker's OWN words and short phrases from the transcript instead of paraphrasing: rewording is where meaning gets lost. Do not label points with categories and never comment on what is missing.
 4. Do not add qualifiers the speaker did not use (e.g. "individual", "important", "fundamental"). Do not exaggerate. Keep the speaker's tone.
 5. Output ONLY the result. No greetings, no comments, no explanations, no quotes around it.
@@ -37,7 +37,7 @@ object LocalNotes {
     /** Para el 4B: reformula con sus palabras y puede sacar conclusiones con sentido. */
     private const val GROUND_RULES_FLUENT = """RULES (most important first):
 1. Use ONLY information that is explicitly in the transcript. NEVER add ideas, interpretations, motives, conclusions or details the speaker did not say.
-2. Keep negations and conditions EXACTLY ("without X we cannot do Y" must stay "without X we cannot do Y"). Never invert or soften the meaning.
+2. Keep negations and conditions EXACTLY ("without X we cannot do Y" must stay "without X we cannot do Y"). Never invert or soften the meaning. A repeated "no, no" is still ONE negation ("X no, no, it wasn't" means it was NOT).
 3. Write in your own clear, concise words (short sentences), keeping negations exact. You may add a brief, sensible connection or takeaway when it clearly follows from what was said (e.g. "In short, ..."), but NEVER add facts, names, dates, events or opinions that were not said. Do not label points with categories and never comment on what is missing.
 4. Do not add qualifiers the speaker did not use (e.g. "individual", "important", "fundamental"). Do not exaggerate. Keep the speaker's tone.
 5. Output ONLY the result. No greetings, no comments, no explanations, no quotes around it.
@@ -69,7 +69,7 @@ object LocalNotes {
     ): String {
         LocalAi.cancelRequested = false
         status = onStatus
-        val text = raw.trim()
+        val text = raw.trim().replace(STUTTER, "$1")
         val words = wordCount(text)
         Log.i(TAG, "process: task=$task format=$format words=$words chars=${text.length}")
 
@@ -80,6 +80,22 @@ object LocalNotes {
                 "> 📝 ${shortNotice(language, words)}\n\n$out" else out
         }
         if (words < SHORT_NOTE_WORDS && task == 0) return clean(tidy(ctx, text, language, format, short = true))
+        // Resumir/Analizar: primero el modo estructurado (campos JSON con gramática, como Open Essential).
+        if (task != 0 && words >= MIN_WORDS_TO_SUMMARIZE && text.length <= SINGLE_PASS_CHARS) {
+            status(if (task == 1) "Resumiendo…" else "Analizando…")
+            val notes = StructuredNotes.extract(ctx, text, language)
+            val md = notes?.let {
+                if (task == 1) StructuredNotes.renderSummary(it, language) else StructuredNotes.renderAnalysis(it, language)
+            }
+            if (md != null) return md
+            Log.w(TAG, "modo estructurado sin resultado: se usa el de texto libre")
+        }
+        // Nota corta con Resumir/Analizar: versión breve y atada al texto (o solo ordenar si es casi nada).
+        if (task != 0 && words < LocalModels.shortNoteWords(ctx)) {
+            if (words < MIN_WORDS_TO_SUMMARIZE) return clean(tidy(ctx, text, language, format, short = true))
+            return clean(if (task == 1) summarizeShort(ctx, text, language, format, words)
+                         else analyzeShort(ctx, text, language, format, words))
+        }
 
         val out = when (task) {
             1 -> summarize(ctx, text, language, format, words)
@@ -106,8 +122,39 @@ object LocalNotes {
             .removeSurrounding("\"")
             .trim()
         if (dropped > 0) Log.w(TAG, "clean: $dropped líneas repetidas eliminadas (bucle del modelo)")
-        return out
+        return dropEmptySections(out)
     }
+
+    /** Quita los "## Título" que se quedan sin contenido (el modelo a veces deja "Decisiones" vacío). */
+    private val PLACEHOLDER = Regex(
+        """^[-*•\s]*(no hay|no se (menciona|indica|especifica|dice)|ninguna?\b|sin (decisiones|tareas)|none\b|no explicit|there (are|is) no|n/?a\b|nenhum|aucun|nessun|keine)""",
+        RegexOption.IGNORE_CASE
+    )
+
+    /**
+     * Quita los "## Título" sin contenido real: vacíos o con un relleno tipo
+     * "No hay decisiones explícitas" (el modelo lo escribe aunque se le pida omitir la sección).
+     */
+    private fun dropEmptySections(s: String): String {
+        val out = ArrayList<String>()
+        var heading: String? = null
+        val body = ArrayList<String>()
+        fun flush() {
+            val real = body.filter { it.isNotBlank() }
+            val empty = real.isEmpty() || real.all { PLACEHOLDER.containsMatchIn(it.trim()) }
+            if (heading != null) { if (!empty) { out += heading!!; out += body } }
+            else out += body
+            body.clear()
+        }
+        for (l in s.lines()) {
+            if (l.trimStart().startsWith("## ")) { flush(); heading = l } else body += l
+        }
+        flush()
+        return out.joinToString("\n").replace(Regex("\n{3,}"), "\n\n").trim()
+    }
+
+    /** "no no faltaban", "superpoderes superpoderes": palabras repetidas por titubeo confunden al modelo. */
+    private val STUTTER = Regex("""\b(\p{L}+)(?:[\s,]+\1\b)+""", RegexOption.IGNORE_CASE)
 
     private fun shortNotice(language: String, words: Int): String = when {
         language.startsWith("Spanish", true) -> "Nota corta ($words palabras): solo se ha ordenado, para no inventar."
@@ -159,7 +206,7 @@ $GROUND_RULES"""
             "Use short paragraphs. Add '## ' subheadings only if there are several clearly different topics."
 
         val finalSystem = """You summarize voice notes for a notes app.
-Task: write a SHORT summary with the most important ideas of the narration, so someone can read it instead of listening to the recording. Keep only what matters, in the same order; drop repetitions, filler and minor details, and keep any concrete detail that was said (things to do, names, dates, numbers). ALWAYS keep who was involved (names, "Fran and I"), when it happened ("yesterday", "on Monday") and the speaker's final conclusion or message if there is one. You may join related ideas and add short connecting words ("so", "because", "also") so it reads naturally, but every fact must come from the transcript. Length: $size.
+Task: write a SHORT summary with the most important ideas of the narration, so someone can read it instead of listening to the recording. Keep only what matters, in the same order; drop repetitions, filler and minor details, and keep any concrete detail that was said (things to do, names, dates, numbers). Keep the people the speaker names (only those), when it happened if said, and the speaker's final conclusion or message if there is one. Keep the person exactly as spoken: 'I' stays 'I' (never turn it into 'we', and never write 'the speaker'), and mention only people the speaker actually names. Choose the most useful shape for what was said: if it is mainly a list (things to buy, bring or do), output a clean list with quantities ('- 2 fundas'), grouped under a short label per purpose when there are several purposes; otherwise give the key ideas and the speaker's conclusion.  You may join related ideas and add short connecting words ("so", "because", "also") so it reads naturally, but every fact must come from the transcript. Length: $size.
 $layout
 Write in $language.
 
@@ -180,23 +227,62 @@ ${rules(ctx)}"""
         ).trim()
     }
 
+    // ---------- Notas cortas ----------
+    /** Menos de esto no hay nada que resumir: solo se ordena. */
+    private const val MIN_WORDS_TO_SUMMARIZE = 8
+
+    /** Límite de tokens ligado al texto: un resumen corto no puede ocupar más que la nota. */
+    private fun shortBudget(words: Int) = (words * 1.6).toInt().plus(32).coerceIn(48, 200)
+
+    private fun summarizeShort(ctx: Context, text: String, language: String, format: Int, words: Int): String {
+        val layout = if (format == 1) "Use bullet points ('- '), as few as possible." else "Write 1 or 2 short sentences, or a short list if it is a list of items."
+        val system = """You summarize very short voice notes for a notes app.
+Task: make the note more useful than the raw transcript: the main idea first, then the concrete details (what, how many, for what, when). Choose the most useful shape for what was said: if it is mainly a list (things to buy, bring or do), output a clean list with quantities ('- 2 fundas'), grouped under a short label per purpose when there are several purposes; otherwise give the key ideas and the speaker's conclusion. Keep the person exactly as spoken: 'I' stays 'I' (never turn it into 'we', and never write 'the speaker'), and mention only people the speaker actually names. Do not add context, explanations, advice or conclusions that were not said; if the note is just one idea, write just that idea.
+$layout No '##' headings.
+Write in $language.
+
+$GROUND_RULES"""
+        status("Resumiendo…")
+        return LocalAi.generate(ctx, system, "Transcript:\n$text", maxTokens = shortBudget(words), s = Sampling.NOTES, quality = true).trim()
+    }
+
+    private fun analyzeShort(ctx: Context, text: String, language: String, format: Int, words: Int): String {
+        val (hMain, _, hTask, _, hKey) = headings(language)
+        val system = """You analyze very short voice notes for a notes app.
+Task: write ONLY these sections, using EXACTLY these headings:
+## $hKey
+ONE sentence with the single most important thing in the note.
+## $hMain
+Bullet points ('- ') with the concrete details (items with quantities, what, for what, when). Choose the most useful shape for what was said: if it is mainly a list (things to buy, bring or do), use a clean list with quantities ('- 2 fundas'), grouped under a short label per purpose when there are several purposes; otherwise give the key ideas and the speaker's conclusion. 
+## $hTask
+ONLY if the speaker explicitly says something must be done; otherwise OMIT this section entirely.
+Nothing else: no other sections, no tone, no advice, no context that was not said. Keep the person exactly as spoken: 'I' stays 'I' (never turn it into 'we', and never write 'the speaker'), and mention only people the speaker actually names. 
+Write in $language.
+
+$GROUND_RULES"""
+        status("Analizando…")
+        return LocalAi.generate(ctx, system, "Transcript:\n$text", maxTokens = shortBudget(words) + 48, s = Sampling.NOTES, quality = true).trim()
+    }
+
     // ---------- Analizar ----------
     /** Encabezados ya traducidos: el 2B traducía "to-dos" como "a-todos". */
     private fun headings(language: String): List<String> = when {
-        language.startsWith("Spanish", true) -> listOf("Puntos principales", "Decisiones", "Tareas", "Tono")
-        language.startsWith("Catalan", true) -> listOf("Punts principals", "Decisions", "Tasques", "To")
-        language.startsWith("Portuguese", true) -> listOf("Pontos principais", "Decisões", "Tarefas", "Tom")
-        language.startsWith("French", true) -> listOf("Points principaux", "Décisions", "Tâches", "Ton")
-        language.startsWith("Italian", true) -> listOf("Punti principali", "Decisioni", "Attività", "Tono")
-        language.startsWith("German", true) -> listOf("Hauptpunkte", "Entscheidungen", "Aufgaben", "Ton")
-        else -> listOf("Main points", "Decisions", "Tasks", "Tone")
+        language.startsWith("Spanish", true) -> listOf("Puntos principales", "Decisiones", "Tareas", "Tono", "Lo más importante")
+        language.startsWith("Catalan", true) -> listOf("Punts principals", "Decisions", "Tasques", "To", "El més important")
+        language.startsWith("Portuguese", true) -> listOf("Pontos principais", "Decisões", "Tarefas", "Tom", "O mais importante")
+        language.startsWith("French", true) -> listOf("Points principaux", "Décisions", "Tâches", "Ton", "L'essentiel")
+        language.startsWith("Italian", true) -> listOf("Punti principali", "Decisioni", "Attività", "Tono", "La cosa più importante")
+        language.startsWith("German", true) -> listOf("Hauptpunkte", "Entscheidungen", "Aufgaben", "Ton", "Das Wichtigste")
+        else -> listOf("Main points", "Decisions", "Tasks", "Tone", "Key takeaway")
     }
 
     private fun analyze(ctx: Context, text: String, language: String, format: Int, words: Int): String {
         val bullets = if (format == 1) "bullet points ('- ')" else "short sentences or bullet points"
-        val (hMain, hDec, hTask, hTone) = headings(language)
+        val (hMain, hDec, hTask, hTone, hKey) = headings(language)
         val finalSystem = """You analyze voice notes for a notes app.
 Task: write these sections with $bullets, using EXACTLY these headings, and OMIT any section that has no explicit content:
+## $hKey
+ONE sentence with the single most important thing in the note (what the speaker most needs to remember or do). Use only what was said. Do not copy it word for word into another section.
 ## $hMain
 The 3-6 main ideas, grouping related sentences into one point (e.g. "hope, joy and positivity" in one point, not three). Do not repeat here what goes in the tasks section.
 ## $hDec
@@ -205,7 +291,7 @@ ONLY choices the speaker explicitly made or committed to ("I've decided", "we wi
 ONLY concrete actions the speaker says must be done (with who/when if said).
 ## $hTone
 One short sentence, only if the tone is clear from the words.
-Short transcript → short analysis. Never pad a section.
+Short transcript → short analysis. Never pad a section. Keep the person exactly as spoken: 'I' stays 'I' (never turn it into 'we', and never write 'the speaker'), and mention only people the speaker actually names. 
 Write in $language.
 
 ${rules(ctx)}"""

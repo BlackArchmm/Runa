@@ -138,10 +138,22 @@ fun RecordScreen(
         )
     }
 
+    var startAfterGrant by remember { mutableStateOf(false) }
     val launcher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestPermission()
     ) { granted ->
         hasPermission = granted
+        if (granted) startAfterGrant = true
+    }
+    // Permiso recién concedido tras pulsar Grabar: empezar ya, sin obligar a pulsar otra vez.
+    LaunchedEffect(startAfterGrant) {
+        if (startAfterGrant) {
+            startAfterGrant = false
+            if (!isRecording) {
+                val isEmulator = Build.FINGERPRINT.contains("generic") || Build.MODEL.contains("Emulator")
+                viewModel.toggleRecording(isEmulator, recordMode)
+            }
+        }
     }
 
     val calendar = remember { Calendar.getInstance() }
@@ -1075,6 +1087,15 @@ private fun RecordScreenActionButtons(
     onStopRecording: () -> Unit,
     onImportClick: () -> Unit
 ) {
+    // Runa: los pointerInput de abajo solo se reinician con sus claves; sin esto se quedaban con el
+    // hasPermission = false de antes de conceder el permiso y el botón Grabar "no respondía".
+    val hasPermission by rememberUpdatedState(hasPermission)
+    val onRequestPermission by rememberUpdatedState(onRequestPermission)
+    val onToggleRecording by rememberUpdatedState(onToggleRecording)
+    val onPauseRecording by rememberUpdatedState(onPauseRecording)
+    val onResumeRecording by rememberUpdatedState(onResumeRecording)
+    val onStopRecording by rememberUpdatedState(onStopRecording)
+    val onImportClick by rememberUpdatedState(onImportClick)
     val haptics = LocalHapticFeedback.current
     val isSplit = isRecording || isPaused
     val totalAreaWidth = 280.dp

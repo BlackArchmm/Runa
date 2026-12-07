@@ -7,10 +7,10 @@
     <!-- ============================================================ -->
 
     <string name="recording_mode_title">Modo de grabación</string>
-    <string name="mode_fast">Rápido (Google)</string>
-    <string name="mode_accurate">Preciso (Gemini)</string>
+    <string name="mode_fast">Rápido (reconocedor del móvil)</string>
+    <string name="mode_accurate">Preciso (Whisper, en el móvil)</string>
     <string name="mode_info_title">Modos de grabación</string>
-    <string name="mode_info_desc">Rápido (Google):\nMás veloz, eficiente en batería, precisión moderada. Transcripción en tiempo real.\n\nPreciso (Gemini):\nMayor precisión, requiere internet. La transcripción se procesa después, cuando abrís la nota. La transcripción en vivo está desactivada.</string>
+    <string name="mode_info_desc">Rápido (reconocedor del móvil):\nUsa el reconocimiento de voz del teléfono (puede usar Google e internet). Texto en vivo, no se guarda el audio.\n\nPreciso (Whisper, en el móvil):\nRecomendado. Graba el audio y lo transcribe en tu móvil con Whisper al abrir la nota. Funciona sin internet.</string>
     <string name="direct_record_live_text">El modo de grabación directa está activo.\nLa transcripción en vivo está desactivada.</string>
     <string name="pending_transcription_text">Transcripción pendiente</string>
 
@@ -428,7 +428,7 @@
     <string name="settings_output_format">Formato de salida</string>
     <string name="settings_save_apply_all">Guardar y aplicar a todas las notas</string>
     <string name="settings_auto_process">Auto-procesar</string>
-    <string name="settings_auto_process_desc">Procesa las notas apenas estén listas.</string>
+    <string name="settings_auto_process_desc">Al abrir una nota, ordenarla o resumirla con IA automáticamente. Apagado: solo se transcribe y aparece el botón Analizar (más rápido en móviles lentos).</string>
 
     <string name="settings_section_recording">Grabación</string>
     <string name="settings_recording_subtitle">Modo de grabación, compresión, transcripción</string>
@@ -511,7 +511,7 @@
     <string name="settings_dialog_fast_title">Modo Rápido</string>
     <string name="settings_dialog_fast_body">Usa el reconocimiento de voz integrado de tu teléfono. Es rápido y eficiente en batería, pero la precisión varía según el dispositivo y el idioma. No se guarda el audio.</string>
     <string name="settings_dialog_accurate_title">Modo Preciso</string>
-    <string name="settings_dialog_accurate_body">Graba el audio completo y lo envía a la IA (Gemini o Groq) para una transcripción precisa. Requiere conexión a internet y se procesa al abrir la nota. El audio se guarda en tu dispositivo.</string>
+    <string name="settings_dialog_accurate_body">Graba el audio completo y lo transcribe en tu móvil con Whisper (IA local) al abrir la nota. Funciona sin internet. El audio se guarda en tu dispositivo.</string>
 
     <string name="settings_dialog_providers">Proveedores de IA</string>
     <string name="settings_dialog_gemini_title">Google Gemini</string>
@@ -659,4 +659,5 @@
     <string name="settings_blur">Desenfoque esmerilado</string>
     <string name="settings_blur_desc">Efecto de vidrio esmerilado en vivo en barras y menús. Desactivarlo ahorra batería en teléfonos antiguos.</string>
     <string name="error_audio_cannot_fit_groq">Aun comprimido, este audio no entra en Groq. Cambia a Gemini o a Dinámico.</string>
+    <string name="record_call_active">Hay una llamada o videollamada activa: el micrófono está ocupado. Graba cuando cuelgues.</string>
 </resources>

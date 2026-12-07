@@ -164,7 +164,9 @@ object LocalAi {
     fun generate(
         ctx: Context, system: String, user: String,
         maxTokens: Int = 1024, s: Sampling = Sampling.NOTES,
-        quality: Boolean = false
+        quality: Boolean = false,
+        /** Gramática GBNF que la respuesta debe cumplir (p. ej. JSON de StructuredNotes), o null. */
+        grammar: String? = null
     ): String = synchronized(lock) {
         checkCancelled()
         val handle = ensureLlama(ctx, quality)
@@ -173,7 +175,7 @@ object LocalAi {
             val t0 = SystemClock.elapsedRealtime()
             val out = NativeLlama.nativeGenerate(
                 handle, chatPrompt(system, user).toByteArray(Charsets.UTF_8), null, 0, 0, maxTokens,
-                s.temp, s.topP, s.topK, s.presencePenalty, null
+                s.temp, s.topP, s.topK, s.presencePenalty, grammar?.toByteArray(Charsets.UTF_8)
             )
             Log.i(TAG, "texto [$llamaModelId${if (quality) ", calidad" else ""}]: ${SystemClock.elapsedRealtime() - t0} ms; ${memLine()}")
             String(out, Charsets.UTF_8).replace("<think>", "").replace("</think>", "").trim()
@@ -195,7 +197,12 @@ object LocalAi {
             throw AiException("No se pudo decodificar la grabación (${e.javaClass.simpleName}).", e)
         }
         if (pcm.isEmpty()) throw AiException("La grabación está vacía.")
-        return transcribePcm(ctx, pcm, language)
+        val t = transcribePcm(ctx, pcm, language)
+        val text = stripNonSpeech(t.text)
+        if (text.isBlank()) throw AiException(
+            "No se ha detectado voz en la grabación. Habla más cerca del micrófono o graba unos segundos más."
+        )
+        return t.copy(text = text)
     }
 
     private fun transcribePcm(ctx: Context, pcm: FloatArray, language: String): Transcript = synchronized(lock) {
@@ -214,6 +221,17 @@ object LocalAi {
             NativeWhisper.nativeFree(handle); whisper = 0L; whisperModelId = null
         }
     }
+
+    /**
+     * Whisper escribe etiquetas como [MÚSICA], (música), [BLANK_AUDIO] o *Aplausos* cuando no
+     * oye voz. No son palabras dichas: se quitan para no crear notas con título "Música".
+     */
+    private val TAG_BRACKETS = Regex("""\[[^\]\n]{1,40}\]|♪+""")
+    private val TAG_LINE = Regex("""^[(（*][^)）*\n]{1,40}[)）*]$""")
+    internal fun stripNonSpeech(t: String): String =
+        t.replace(TAG_BRACKETS, " ").lines().map { it.replace(Regex("[ \t]{2,}"), " ").trim() }
+            .filter { it.isNotEmpty() && !TAG_LINE.matches(it) && it.any(Char::isLetterOrDigit) }
+            .joinToString("\n").trim()
 
     // ---------- Control ----------
     fun cancel() {

@@ -160,7 +160,7 @@ class SettingsRepository(private val context: Context) {
 
     val userNameFlow: Flow<String> = context.dataStore.data.map { it[USER_NAME_KEY] ?: "" }
     val themeModeFlow: Flow<Int> = context.dataStore.data.map { it[THEME_MODE_KEY] ?: 0 }
-    val recordModeFlow: Flow<Int> = context.dataStore.data.map { it[RECORD_MODE_KEY] ?: 0 }
+    val recordModeFlow: Flow<Int> = context.dataStore.data.map { it[RECORD_MODE_KEY] ?: 1 } // Runa: Preciso (Whisper local) por defecto
     // 0 = Gemini, 1 = Groq, 2 = Dynamic. Migración: el viejo 2 (NVIDIA) y el
     // viejo 3 (Dynamic) pasan a 2.
     val aiProviderFlow: Flow<Int> = context.dataStore.data.map {
