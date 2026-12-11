@@ -67,7 +67,7 @@ class CrashHandler(private val context: Context) : Thread.UncaughtExceptionHandl
         val crashFile = File(crashDir, "crash_$timestamp.txt")
 
         val sb = StringBuilder()
-        sb.append("Obinot crash report\n")
+        sb.append("Runa crash report\n")
         sb.append("Timestamp: ${Date()}\n")
         sb.append("Thread: ${thread.name}\n")
         sb.append("App version: ${getAppVersion()}\n")

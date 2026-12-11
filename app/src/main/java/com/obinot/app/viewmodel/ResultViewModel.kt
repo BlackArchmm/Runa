@@ -82,6 +82,9 @@ class ResultViewModel(
 
     private val _playbackProgress = MutableStateFlow(0f)
     val playbackProgress: StateFlow<Float> = _playbackProgress.asStateFlow()
+    /** Runa 1.0.3: posición en ms, para resaltar la frase que suena en la transcripción. */
+    private val _playbackPositionMs = MutableStateFlow(-1L)
+    val playbackPositionMs: StateFlow<Long> = _playbackPositionMs.asStateFlow()
     
 
 
@@ -273,7 +276,7 @@ class ResultViewModel(
             //    es más confiable para intents de share).
             var savedToDocuments = false
             if (shareUri != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                val safeName = "${currentNote.title.ifBlank { "Obinot_Note" }}.binot"
+                val safeName = "${currentNote.title.ifBlank { "Runa_Note" }}.binot"
                 savedToDocuments = ImportExportHelper
                     .copyUriToDocuments(context, shareUri, safeName) != null
             }
@@ -386,6 +389,7 @@ class ResultViewModel(
 
                 currentNote.audioPath?.let { oldPath ->
                     try { File(oldPath).delete() } catch (_: Exception) {}
+                    com.obinot.app.ai.AudioSegments.delete(oldPath)
                 }
 
                 val updated = currentNote.copy(
@@ -511,25 +515,7 @@ class ResultViewModel(
             return
         }
 
-        if (mediaPlayer == null) {
-            try {
-                mediaPlayer = MediaPlayer().apply {
-                    setDataSource(path)
-                    prepare()
-                    setOnCompletionListener {
-                        _isPlaying.value = false
-                        _playbackProgress.value = 0f
-                        progressJob?.cancel()
-                    }
-                }
-            } catch (e: Exception) {
-                e.printStackTrace()
-                _error.value = appContext.getString(R.string.processing_failed, e.message ?: "")
-                mediaPlayer?.release()
-                mediaPlayer = null
-                return
-            }
-        }
+        if (!preparePlayer(path)) return
 
         if (mediaPlayer?.isPlaying == true) {
             mediaPlayer?.pause()
@@ -537,6 +523,48 @@ class ResultViewModel(
             progressJob?.cancel()
         } else {
             mediaPlayer?.start()
+            _isPlaying.value = true
+            startProgressTracker()
+        }
+    }
+
+    private fun preparePlayer(path: String): Boolean {
+        if (mediaPlayer != null) return true
+        return try {
+            mediaPlayer = MediaPlayer().apply {
+                setDataSource(path)
+                prepare()
+                setOnCompletionListener {
+                    _isPlaying.value = false
+                    _playbackProgress.value = 0f
+                    _playbackPositionMs.value = -1L
+                    progressJob?.cancel()
+                }
+            }
+            true
+        } catch (e: Exception) {
+            e.printStackTrace()
+            _error.value = appContext.getString(R.string.processing_failed, e.message ?: "")
+            mediaPlayer?.release()
+            mediaPlayer = null
+            false
+        }
+    }
+
+    /** Runa 1.0.3: tocar una frase de la transcripción → el audio suena desde ahí. */
+    fun playFromMs(ms: Long) {
+        val path = _note.value?.audioPath ?: return
+        if (!File(path).exists()) {
+            _error.value = appContext.getString(R.string.error_audio_not_found_pending)
+            return
+        }
+        if (!preparePlayer(path)) return
+        mediaPlayer?.let {
+            val target = ms.coerceAtLeast(0L).toInt().coerceAtMost((it.duration - 1).coerceAtLeast(0))
+            it.seekTo(target)
+            _playbackPositionMs.value = target.toLong()
+            if (it.duration > 0) _playbackProgress.value = target.toFloat() / it.duration
+            if (!it.isPlaying) it.start()
             _isPlaying.value = true
             startProgressTracker()
         }
@@ -550,6 +578,7 @@ class ResultViewModel(
                     if (it.duration > 0) {
                         _playbackProgress.value = it.currentPosition.toFloat() / it.duration.toFloat()
                     }
+                    _playbackPositionMs.value = it.currentPosition.toLong()
                 }
                 delay(100)
             }
@@ -561,6 +590,7 @@ class ResultViewModel(
             val seekTo = (it.duration * progress).toInt()
             it.seekTo(seekTo)
             _playbackProgress.value = progress
+            _playbackPositionMs.value = seekTo.toLong()
         }
     }
 
@@ -966,8 +996,11 @@ class ResultViewModel(
 
         val preferred = pickPreferredProvider(provider, MixTask.TITLE)
 
-        val aiTitle = if (provider == com.obinot.app.ai.LocalAi.PROVIDER_LOCAL)
-            com.obinot.app.ai.LocalNotes.title(appContext, transcript)
+        val aiTitle = if (provider == com.obinot.app.ai.LocalAi.PROVIDER_LOCAL) {
+            // Si después se va a Resumir/Analizar solo, el título se hace con ese mismo modelo (ya cargado).
+            val nextIsQuality = settingsRepository.autoProcessFlow.first() && settingsRepository.aiTaskFlow.first() != 0
+            com.obinot.app.ai.LocalNotes.title(appContext, transcript, quality = nextIsQuality)
+        }
         else router.generateTextWithFallback(
             capability = ProviderCapability.TITLE,
             apiKeys = apiKeys,

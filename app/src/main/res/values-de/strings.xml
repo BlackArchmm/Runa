@@ -549,8 +549,8 @@
     <string name="settings_dialog_color_palette_body">Material 3 erzeugt ein vollständiges Farbschema aus einem Ausgangswert. Jeder Stil verändert die Stimmung, während Kontrast und Barrierefreiheit erhalten bleiben.\n\n• Tonal Spot: ausgewogen, der Material-Standard.\n• Vibrant: satter, lebendiger.\n• Expressive: höherer Kontrast, kräftigere Akzente.\n• Fruit Salad: bunt, drei unterschiedliche Farbfamilien.\n• Neutral: weiche, gedämpfte Farben mit niedriger Sättigung.\n• Fidelity: hält die Ausgangsfarbe nah an der Quelle.\n• Monochrome: Graustufen, gar keine Farbe.</string>
 
     <string name="settings_dialog_backup">Notiz-Backup</string>
-    <string name="settings_dialog_backup_full_title">Vollständiges Backup (.obinotbak)</string>
-    <string name="settings_dialog_backup_full_body">Exportiert alle deine Notizen, Audio, Labels (mit ihren Farben) und deine Einstellungen. API-Schlüssel werden nie eingeschlossen. Dies ist das Format, das Obinot 2.0+ verwendet, und die empfohlene Wahl für die Migration von Binot 1.x zu Runa.</string>
+    <string name="settings_dialog_backup_full_title">Vollständiges Backup (.runabak)</string>
+    <string name="settings_dialog_backup_full_body">Exportiert alle deine Notizen, Audio, Labels (mit ihren Farben) und deine Einstellungen. API-Schlüssel werden nie eingeschlossen. Das ist die empfohlene Wahl.</string>
     <string name="settings_dialog_backup_legacy_title">Legacy-Backup (.binotbak)</string>
     <string name="settings_dialog_backup_legacy_body">Exportiert nur Notizen und Audio, im Originalformat von Binot 1.x. Verwende dies nur, wenn du das Backup in Binot 1.x selbst wiederherstellen musst. Labels und Einstellungen sind nicht enthalten.</string>
 
@@ -660,4 +660,5 @@
     <string name="settings_blur_desc">Live-Milchglaseffekt auf Leisten und Menüs. Ausschalten spart Akku bei älteren Geräten.</string>
     <string name="error_audio_cannot_fit_groq">Auch komprimiert passt dieses Audio nicht zu Groq. Wechsle zu Gemini oder Dynamisch.</string>
     <string name="record_call_active">Ein Anruf oder Videoanruf ist aktiv: Das Mikrofon ist belegt. Nimm nach dem Auflegen auf.</string>
+    <string name="result_chat_button">Frag diese Notiz</string>
 </resources>

@@ -171,6 +171,16 @@ fun ResultScreen(
 
     val isPlaying by viewModel.isPlaying.collectAsState()
     val playbackProgress by viewModel.playbackProgress.collectAsState()
+    val playbackPositionMs by viewModel.playbackPositionMs.collectAsState()
+    // Runa 1.0.3: frases de la transcripción con su tiempo en el audio (si cuadran con el texto).
+    val audioSegments by androidx.compose.runtime.produceState<List<com.obinot.app.ai.AudioSegments.Mapped>?>(
+        null, note?.audioPath, note?.rawText
+    ) {
+        val n = note
+        value = if (n?.audioPath == null) null else kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+            com.obinot.app.ai.AudioSegments.map(n.rawText, com.obinot.app.ai.AudioSegments.load(n.audioPath))
+        }
+    }
     val allLabels by viewModel.allLabels.collectAsState()
     val labelColors by viewModel.labelColors.collectAsState()
     val showAnalyzeChip by viewModel.showAnalyzeChip.collectAsState()
@@ -728,7 +738,7 @@ fun ResultScreen(
                             onClick = {
                                 val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
                                 val cleanSummaryToCopy = note!!.summary?.replace(Regex("<!--BINOT_META:.*?-->"), "")?.trimEnd()
-                                clipboard.setPrimaryClip(ClipData.newPlainText("Obinot Note", cleanSummaryToCopy ?: note!!.rawText))
+                                clipboard.setPrimaryClip(ClipData.newPlainText("Runa Note", cleanSummaryToCopy ?: note!!.rawText))
                                 coroutineScope.launch { snackbarHostState.showSnackbar(context.getString(R.string.result_text_copied)) }
                                 showSidePanel = false
                             },
@@ -790,7 +800,7 @@ fun ResultScreen(
                         BouncyCapsule(
                             onClick = {
                                 val safeTitle = note!!.title
-                                    .ifBlank { "Obinot_Note" }
+                                    .ifBlank { "Runa_Note" }
                                     .replace(Regex("[^a-zA-Z0-9.-]"), "_")
                                 exportMarkdownLauncher.launch("${safeTitle}.md")
                                 showSidePanel = false
@@ -816,7 +826,7 @@ fun ResultScreen(
                     if (note!!.audioPath != null) {
                         item {
                             BouncyCapsule(
-                                onClick = { exportAudioLauncher.launch("Obinot_Audio_${note!!.id}.mp4") },
+                                onClick = { exportAudioLauncher.launch("Runa_Audio_${note!!.id}.mp4") },
                                 containerColor = MaterialTheme.colorScheme.surfaceVariant
                             ) {
                                 Icon(
@@ -1204,6 +1214,26 @@ fun ResultScreen(
                                             }
                                         }
 
+                                    // Runa 1.0.3: chat de la nota a la vista (antes solo en el menú ⋮).
+                                    if (!isLoading && note!!.rawText.isNotBlank() &&
+                                        note!!.rawText != AudioRecorderManager.PENDING_TRANSCRIPTION
+                                    ) {
+                                        FilledTonalButton(
+                                            onClick = { showChatSheet = true },
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .padding(horizontal = 16.dp, vertical = 4.dp)
+                                        ) {
+                                            Icon(
+                                                Icons.Default.AutoAwesome,
+                                                contentDescription = null,
+                                                modifier = Modifier.size(18.dp)
+                                            )
+                                            Spacer(modifier = Modifier.width(8.dp))
+                                            Text(stringResource(R.string.result_chat_button))
+                                        }
+                                    }
+
                                     if (note!!.audioPath != null && !isLoading) {
                                         CompactAudioPlayer(
                                             isPlaying = isPlaying,
@@ -1302,7 +1332,7 @@ fun ResultScreen(
                                         Spacer(modifier = Modifier.height(32.dp))
 
                                         BouncyCapsule(
-                                            onClick = { exportAudioLauncher.launch("Obinot_Audio_Fallback_${note!!.id}.mp4") },
+                                            onClick = { exportAudioLauncher.launch("Runa_Audio_${note!!.id}.mp4") },
                                             containerColor = MaterialTheme.colorScheme.surfaceVariant
                                         ) {
                                             Icon(Icons.Default.Download, contentDescription = stringResource(R.string.result_save_audio), tint = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -1435,6 +1465,9 @@ fun ResultScreen(
                                             rawTextScrollState = rawTextScrollState,
                                             topPadding = headerHeightDp,
                                             temporaryHighlight = temporaryHighlight,
+                                            audioSegments = audioSegments,
+                                            playbackPositionMs = if (isPlaying) playbackPositionMs else -1L,
+                                            onSeekToMs = { viewModel.playFromMs(it) },
                                             onReanalyze = { viewModel.reanalyzeWithAI() },
                                             onRawTextLayout = { rawTextLayoutResult = it },
                                             onRawTextBounds = { rawTextWindowBounds = it },
@@ -2005,6 +2038,9 @@ private fun RawTranscriptView(
     rawTextScrollState: androidx.compose.foundation.ScrollState,
     topPadding: androidx.compose.ui.unit.Dp = 0.dp,
     temporaryHighlight: String,
+    audioSegments: List<com.obinot.app.ai.AudioSegments.Mapped>? = null,
+    playbackPositionMs: Long = -1L,
+    onSeekToMs: (Long) -> Unit = {},
     onReanalyze: () -> Unit,
     onRawTextLayout: (androidx.compose.ui.text.TextLayoutResult) -> Unit,
     onRawTextBounds: (Rect) -> Unit,
@@ -2087,6 +2123,21 @@ private fun RawTranscriptView(
         )
     }
 
+    // Runa 1.0.3: la frase que está sonando se resalta (solo sin prefijo de transcripción del teléfono).
+    val segmentsUsable = audioSegments?.takeIf { displayRawText == note.rawText }
+    val playingSegment = remember(segmentsUsable, playbackPositionMs) {
+        if (segmentsUsable == null || playbackPositionMs < 0) null
+        else com.obinot.app.ai.AudioSegments.atTime(segmentsUsable, playbackPositionMs)
+    }
+    val playingColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.22f)
+    val shownText = remember(rawAnnotatedString, playingSegment, playingColor) {
+        val seg = playingSegment
+        if (seg == null || seg.end > rawAnnotatedString.length) rawAnnotatedString
+        else AnnotatedString.Builder(rawAnnotatedString).apply {
+            addStyle(SpanStyle(background = playingColor), seg.start, seg.end)
+        }.toAnnotatedString()
+    }
+
     var localLayoutResult by remember { mutableStateOf<androidx.compose.ui.text.TextLayoutResult?>(null) }
 
     Column(
@@ -2102,19 +2153,24 @@ private fun RawTranscriptView(
         }
         SelectionContainer {
             Text(
-                text = rawAnnotatedString,
+                text = shownText,
                 style = MaterialTheme.typography.bodyLarge.copy(fontFamily = selectedFont),
                 modifier = Modifier
                     .fillMaxWidth()
                     .onGloballyPositioned { coordinates ->
                         onRawTextBounds(coordinates.boundsInWindow())
                     }
-                    .pointerInput(rawAnnotatedString) {
+                    .pointerInput(rawAnnotatedString, segmentsUsable) {
                         detectTapGestures { pos ->
                             localLayoutResult?.let { layoutResult ->
                                 val offset = layoutResult.getOffsetForPosition(pos)
-                                rawAnnotatedString.getStringAnnotations(tag = "SAVED_HIGHLIGHT", start = offset, end = offset)
-                                    .firstOrNull()?.let { annotation ->
+                                val ann = rawAnnotatedString.getStringAnnotations(tag = "SAVED_HIGHLIGHT", start = offset, end = offset)
+                                    .firstOrNull()
+                                // Runa 1.0.3: tocar una frase (que no sea un subrayado guardado) → suena desde ahí.
+                                if (ann == null && segmentsUsable != null) {
+                                    com.obinot.app.ai.AudioSegments.atOffset(segmentsUsable, offset)?.let { onSeekToMs(it.startMs) }
+                                }
+                                ann?.let { annotation ->
                                         val parts = annotation.item.split("@@KEY@@")
                                         val displayWord = parts.getOrElse(0) { "" }
                                         val key = parts.getOrNull(1) ?: "legacy:$displayWord"

@@ -188,7 +188,8 @@ object LocalAi {
     }
 
     // ---------- Voz ----------
-    data class Transcript(val language: String, val text: String)
+    data class Segment(val startMs: Long, val endMs: Long, val text: String)
+    data class Transcript(val language: String, val text: String, val segments: List<Segment> = emptyList())
 
     /** Voz a texto. [language] es un código de Whisper ("es", "en"...) o "auto". */
     fun transcribeAudio(ctx: Context, path: String, language: String = "auto"): Transcript {
@@ -202,7 +203,8 @@ object LocalAi {
         if (text.isBlank()) throw AiException(
             "No se ha detectado voz en la grabación. Habla más cerca del micrófono o graba unos segundos más."
         )
-        return t.copy(text = text)
+        val segs = t.segments.mapNotNull { s -> stripNonSpeech(s.text).takeIf { it.isNotBlank() }?.let { s.copy(text = it) } }
+        return t.copy(text = text, segments = segs)
     }
 
     private fun transcribePcm(ctx: Context, pcm: FloatArray, language: String): Transcript = synchronized(lock) {
@@ -212,7 +214,13 @@ object LocalAi {
             val t0 = SystemClock.elapsedRealtime()
             val raw = String(NativeWhisper.nativeTranscribe(handle, pcm, language, threads(ctx)), Charsets.UTF_8)
             Log.i(TAG, "voz: ${pcm.size / AudioDecode.RATE} s de audio en ${SystemClock.elapsedRealtime() - t0} ms; ${memLine()}")
-            Transcript(raw.substringBefore('\n'), raw.substringAfter('\n', "").trim())
+            val body = raw.substringAfter('\n', "")
+            val segs = body.substringAfter('\u001E', "").split('\u001F').mapNotNull { line ->
+                val f = line.split('\t', limit = 3)
+                if (f.size < 3) null
+                else Segment(f[0].toLongOrNull() ?: return@mapNotNull null, f[1].toLongOrNull() ?: 0L, f[2].trim())
+            }
+            Transcript(raw.substringBefore('\n'), body.substringBefore('\u001E').trim(), segs)
         } catch (e: RuntimeException) {
             throw AiException(e.message ?: "Falló el reconocimiento de voz.", e)
         } finally {

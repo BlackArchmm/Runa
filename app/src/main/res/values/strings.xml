@@ -549,8 +549,8 @@
     <string name="settings_dialog_color_palette_body">Material 3 generates a full color scheme from a seed. Each style shifts the mood while keeping contrast and accessibility.\n\n• Tonal Spot: balanced, the Material default.\n• Vibrant: more saturated, livelier.\n• Expressive: higher contrast, bold accents.\n• Fruit Salad: colorful, three distinct hue families.\n• Neutral: soft, muted colors with low saturation.\n• Fidelity: keeps the seed color close to the source.\n• Monochrome: grayscale, no color at all.</string>
 
     <string name="settings_dialog_backup">Notes Backup</string>
-    <string name="settings_dialog_backup_full_title">Full Backup (.obinotbak)</string>
-    <string name="settings_dialog_backup_full_body">Exports all your notes, audio, labels (with their colors), and your preferences. API keys are never included. This is the format Obinot 2.0+ uses and it\'s the recommended choice for migrating from Binot 1.x to Runa.</string>
+    <string name="settings_dialog_backup_full_title">Full Backup (.runabak)</string>
+    <string name="settings_dialog_backup_full_body">Exports all your notes, audio, labels (with their colors), and your preferences. API keys are never included. It\'s the recommended choice.</string>
     <string name="settings_dialog_backup_legacy_title">Legacy Backup (.binotbak)</string>
     <string name="settings_dialog_backup_legacy_body">Exports only notes and audio, in the original Binot 1.x format. Use this only if you need to restore the backup on Binot 1.x itself. Labels and preferences are not included.</string>
 
@@ -660,4 +660,5 @@
     <string name="settings_blur_desc">Live frosted glass effect on bars and menus. Turn off to save battery on older phones.</string>
     <string name="error_audio_cannot_fit_groq">Even compressed, this audio won\'t fit Groq. Switch to Gemini or Dynamic.</string>
     <string name="record_call_active">There is an active call or video call: the microphone is busy. Record when you hang up.</string>
+    <string name="result_chat_button">Ask this note</string>
 </resources>

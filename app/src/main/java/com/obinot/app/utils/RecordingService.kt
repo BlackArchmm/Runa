@@ -147,10 +147,10 @@ class RecordingService : Service() {
             if (existing == null) {
                 val channel = NotificationChannel(
                     CHANNEL_ID,
-                    "Background Recording",
+                    "Grabación en segundo plano",
                     NotificationManager.IMPORTANCE_LOW
                 ).apply {
-                    description = "Shows recording progress while Obinot records with the screen off or the app in the background."
+                    description = "Muestra el progreso mientras Runa graba con la pantalla apagada o la app en segundo plano."
                     setShowBadge(false)
                 }
                 manager.createNotificationChannel(channel)
@@ -173,8 +173,8 @@ class RecordingService : Service() {
         // acento con el color de la app y subtexto en vez de texto plano.
         return NotificationCompat.Builder(applicationContext, CHANNEL_ID)
             .setContentTitle("Recording")
-            .setContentText("Tap to return to Obinot")
-            .setSubText("Obinot")
+            .setContentText("Toca para volver a Runa")
+            .setSubText("Runa")
             .setSmallIcon(R.drawable.ic_recording_notification)
             .setOngoing(true)
             .setOnlyAlertOnce(true)

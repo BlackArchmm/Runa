@@ -112,7 +112,9 @@ fun AudioWaveform(
 
         for (i in 0 until numBars) {
             val x = startX + (i * (barWidth + gap))
-            val baseHeight = 16.dp.toPx()
+            // Runa: en pantalla dividida el lienzo puede medir menos de 16 dp; si la base pasa del
+            // alto disponible, coerceIn(base, alto) revienta ("Cannot coerce value to an empty range").
+            val baseHeight = minOf(16.dp.toPx(), canvasHeight)
 
             // Cada barra varía su altura según su índice y la amplitud. Esto
             // le da un aspecto más orgánico que 5 barras idénticas.

@@ -380,10 +380,10 @@ class SettingsViewModel(
 
                         val metaObj = JSONObject()
                         metaObj.put("formatVersion", BACKUP_FORMAT_VERSION)
-                        metaObj.put("createdBy", "Obinot")
+                        metaObj.put("createdBy", "Runa")
                         metaObj.put("exportedAt", System.currentTimeMillis())
                         metaObj.put("appVersion", "2.0.0")
-                        writeBytesToZip(zos, "obinot_backup_meta.json", metaObj.toString().toByteArray(Charsets.UTF_8))
+                        writeBytesToZip(zos, "runa_backup_meta.json", metaObj.toString().toByteArray(Charsets.UTF_8))
                     }
                 }
                 launch(Dispatchers.Main) { onResult(context.getString(R.string.backup_successful)) }
@@ -623,7 +623,7 @@ class SettingsViewModel(
             return
         }
 
-        val tempFile = File.createTempFile("obinot_backup_", ".tmp", source.parentFile)
+        val tempFile = File.createTempFile("runa_backup_", ".tmp", source.parentFile)
         try {
             val crc = CRC32()
             var size = 0L
@@ -659,7 +659,11 @@ class SettingsViewModel(
         }
     }
 
-    fun checkForUpdate(context: Context, currentVersion: String) {
+    /**
+     * [silent] = comprobación automática al abrir la app (Runa): si falla (sin red, límite de
+     * GitHub…), no deja el error a la vista en Ajustes; simplemente vuelve a Idle.
+     */
+    fun checkForUpdate(context: Context, currentVersion: String, silent: Boolean = false) {
         _updateState.value = UpdateState.Checking
         viewModelScope.launch(Dispatchers.IO) {
             try {
@@ -682,11 +686,11 @@ class SettingsViewModel(
                 if (e.code() == 403) _latestVersionStr.value = context.getString(R.string.update_server_limit)
                 else if (e.code() == 404) _latestVersionStr.value = context.getString(R.string.update_no_release)
                 else _latestVersionStr.value = context.getString(R.string.update_http_error, e.code())
-                _updateState.value = UpdateState.Error
+                _updateState.value = if (silent) UpdateState.Idle else UpdateState.Error
             } catch (e: Exception) {
                 e.printStackTrace()
                 _latestVersionStr.value = context.getString(R.string.update_network_error)
-                _updateState.value = UpdateState.Error
+                _updateState.value = if (silent) UpdateState.Idle else UpdateState.Error
             }
         }
     }
@@ -709,10 +713,10 @@ class SettingsViewModel(
         _downloadProgress.value = 0
 
         val request = DownloadManager.Request(Uri.parse(url))
-            .setTitle("Obinot Update ${_latestVersionStr.value}")
-            .setDescription("Downloading latest version...")
+            .setTitle("Runa ${_latestVersionStr.value}")
+            .setDescription("Descargando la nueva versión…")
             .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
-            .setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS, "Obinot_${_latestVersionStr.value}.apk")
+            .setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS, "Runa_${_latestVersionStr.value}.apk")
             .setMimeType("application/vnd.android.package-archive")
 
         val downloadManager = context.getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager

@@ -49,6 +49,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
@@ -223,6 +224,60 @@ fun BinotApp(appContainer: AppContainer, settingsViewModel: SettingsViewModel, m
     }
 
     val startDestination = if (userName.isBlank()) "onboarding" else "record"
+
+    // ---------- Runa: aviso de actualización al abrir la app ----------
+    // Como mucho una comprobación cada 12 h; "Omitir esta versión" no vuelve a avisar de esa misma.
+    val updateState by settingsViewModel.updateState.collectAsState()
+    val latestVersion by settingsViewModel.latestVersionStr.collectAsState()
+    val updatePrefs = remember { context.getSharedPreferences("runa_updates", android.content.Context.MODE_PRIVATE) }
+    val currentVersionName = remember {
+        try { context.packageManager.getPackageInfo(context.packageName, 0).versionName ?: "0" } catch (_: Exception) { "0" }
+    }
+    var autoChecked by rememberSaveable { mutableStateOf(false) }
+    var showUpdateDialog by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(userName) {
+        if (userName.isBlank() || autoChecked) return@LaunchedEffect
+        autoChecked = true
+        val last = updatePrefs.getLong("last_check", 0L)
+        if (System.currentTimeMillis() - last < 12 * 3600_000L) return@LaunchedEffect
+        updatePrefs.edit().putLong("last_check", System.currentTimeMillis()).apply()
+        settingsViewModel.checkForUpdate(context, currentVersionName, silent = true)
+        // Esperar el resultado de esta comprobación y avisar si hay versión nueva no omitida.
+        val result = settingsViewModel.updateState.first { it != com.obinot.app.viewmodel.UpdateState.Checking }
+        if (result == com.obinot.app.viewmodel.UpdateState.Available &&
+            updatePrefs.getString("skipped", null) != settingsViewModel.latestVersionStr.value
+        ) showUpdateDialog = true
+    }
+    if (showUpdateDialog && updateState == com.obinot.app.viewmodel.UpdateState.Available) {
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = { showUpdateDialog = false },
+            title = { androidx.compose.material3.Text("Nueva versión de Runa") },
+            text = {
+                androidx.compose.material3.Text(
+                    "Hay una actualización disponible: $latestVersion (tienes la v$currentVersionName).\n\n" +
+                        "Se instala encima: no pierdes notas ni modelos."
+                )
+            },
+            confirmButton = {
+                androidx.compose.material3.TextButton(onClick = {
+                    showUpdateDialog = false
+                    settingsViewModel.startDownload(context)
+                    android.widget.Toast.makeText(context, "Descargando $latestVersion… Al terminar se abrirá el instalador.", android.widget.Toast.LENGTH_LONG).show()
+                }) { androidx.compose.material3.Text("Actualizar") }
+            },
+            dismissButton = {
+                androidx.compose.foundation.layout.Row {
+                    androidx.compose.material3.TextButton(onClick = {
+                        updatePrefs.edit().putString("skipped", latestVersion).apply()
+                        showUpdateDialog = false
+                    }) { androidx.compose.material3.Text("Omitir esta versión") }
+                    androidx.compose.material3.TextButton(onClick = { showUpdateDialog = false }) {
+                        androidx.compose.material3.Text("Más tarde")
+                    }
+                }
+            }
+        )
+    }
     val snackbarHostState = remember { SnackbarHostState() }
     val isRecordingGlobal by appContainer.audioRecorderManager.isRecording.collectAsState()
 

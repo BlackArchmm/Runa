@@ -182,7 +182,7 @@ private fun CrashScreen(
                     onClick = {
                         if (!crashLog.isNullOrBlank()) {
                             val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                            clipboard.setPrimaryClip(ClipData.newPlainText("Obinot Crash Log", crashLog))
+                            clipboard.setPrimaryClip(ClipData.newPlainText("Runa Crash Log", crashLog))
                             android.widget.Toast.makeText(
                                 context,
                                 context.getString(R.string.crash_copied),
@@ -210,7 +210,7 @@ private fun CrashScreen(
                                 val send = Intent(Intent.ACTION_SEND).apply {
                                     type = "text/plain"
                                     putExtra(Intent.EXTRA_STREAM, uri)
-                                    putExtra(Intent.EXTRA_TEXT, "Obinot crash log")
+                                    putExtra(Intent.EXTRA_TEXT, "Runa crash log")
                                     flags = Intent.FLAG_GRANT_READ_URI_PERMISSION
                                 }
                                 context.startActivity(Intent.createChooser(send, null))

@@ -63,7 +63,7 @@ object ImportExportHelper {
     ): Uri? = withContext(Dispatchers.IO) {
         try {
             val cacheDir = File(context.cacheDir, "shared_notes").apply { mkdirs() }
-            val safeTitle = note.title.ifBlank { "Obinot_Note" }.replace(Regex("[^a-zA-Z0-9.-]"), "_")
+            val safeTitle = note.title.ifBlank { "Runa_Note" }.replace(Regex("[^a-zA-Z0-9.-]"), "_")
             val fileName = "${safeTitle}.binot"
             val outFile = File(cacheDir, fileName)
 
@@ -182,7 +182,7 @@ object ImportExportHelper {
         ZipOutputStream(BufferedOutputStream(outputStream, STREAM_BUFFER_SIZE)).use { zos ->
             val json = JSONObject().apply {
                 put("version", BINOT_FORMAT_VERSION)
-                put("createdBy", "Obinot")
+                put("createdBy", "Runa")
                 put("title", note.title)
                 put("rawText", note.rawText)
                 put("summary", note.summary)

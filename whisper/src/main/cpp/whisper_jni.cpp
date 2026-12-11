@@ -114,6 +114,17 @@ Java_com_obinot_app_ai_NativeWhisper_nativeTranscribe(JNIEnv * env, jclass, jlon
     out += "\n";
     const int segs = whisper_full_n_segments(e->ctx);
     for (int i = 0; i < segs; ++i) out += whisper_full_get_segment_text(e->ctx, i);
+    // Runa 1.0.3: tras el texto, los segmentos con sus tiempos (ms) para "tocar una frase y oírla".
+    // Formato: \x1E y luego, por segmento, "inicio\tfin\ttexto\x1F". Whisper da los tiempos en centésimas.
+    out += "\x1E";
+    for (int i = 0; i < segs; ++i) {
+        out += std::to_string((long long)whisper_full_get_segment_t0(e->ctx, i) * 10);
+        out += "\t";
+        out += std::to_string((long long)whisper_full_get_segment_t1(e->ctx, i) * 10);
+        out += "\t";
+        out += whisper_full_get_segment_text(e->ctx, i);
+        out += "\x1F";
+    }
     LOGI("transcribed %.1f s of audio in %lld ms, %d segments", n / 16000.0, (long long)(t1 - t0), segs);
 
     jbyteArray res = env->NewByteArray(static_cast<jsize>(out.size()));

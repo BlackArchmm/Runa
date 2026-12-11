@@ -1265,7 +1265,7 @@ fun SettingsScreen(
                         modifier = Modifier.weight(1f)
                     ) { Text(stringResource(R.string.settings_import)) }
                     BouncyButton(
-                        onClick = { exportLauncher.launch("Obinot_Backup_${formatter.format(Date())}.obinotbak") },
+                        onClick = { exportLauncher.launch("Runa_Backup_${formatter.format(Date())}.runabak") },
                         modifier = Modifier.weight(1f)
                     ) { Text(stringResource(R.string.settings_backup)) }
                 }
@@ -1288,7 +1288,7 @@ fun SettingsScreen(
                 )
                 Spacer(modifier = Modifier.height(12.dp))
                 BouncyOutlinedButton(
-                    onClick = { exportLegacyLauncher.launch("Obinot_Legacy_${formatter.format(Date())}.binotbak") },
+                    onClick = { exportLegacyLauncher.launch("Runa_Legacy_${formatter.format(Date())}.binotbak") },
                     modifier = Modifier.fillMaxWidth()
                 ) { Text(stringResource(R.string.settings_backup_legacy_button)) }
             }

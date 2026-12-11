@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -50,6 +51,7 @@ import com.obinot.app.ai.ModelKind
 import com.obinot.app.ai.ModelState
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
 
 /**
@@ -68,6 +70,10 @@ fun LocalAiSettingsContent() {
     var selSpeech by remember { mutableStateOf(LocalModels.selected(context, ModelKind.SPEECH).id) }
     var wifiOnly by remember { mutableStateOf(LocalModels.wifiOnly(context)) }
     var useLocal by remember { mutableStateOf(LocalModels.useLocal(context)) }
+    // Apagar la IA local: aviso si no hay API keys y opción de liberar el espacio de los modelos.
+    var offDialog by remember { mutableStateOf(false) }
+    var offHasKeys by remember { mutableStateOf(true) }
+    var offBytes by remember { mutableStateOf(0L) }
     var speechLang by remember { mutableStateOf(LocalModels.speechLanguage(context)) }
     var threadsSel by remember { mutableStateOf(LocalModels.threadsSetting(context)) }
     var autoTask by remember { mutableStateOf(LocalModels.autoByTask(context)) }
@@ -120,7 +126,49 @@ fun LocalAiSettingsContent() {
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
-            Switch(checked = useLocal, onCheckedChange = { useLocal = it; LocalModels.setUseLocal(context, it) })
+            Switch(checked = useLocal, onCheckedChange = { on ->
+                if (on) { useLocal = true; LocalModels.setUseLocal(context, true) }
+                else scope.launch {
+                    val repo = com.obinot.app.data.SettingsRepository(context)
+                    offHasKeys = repo.geminiApiKeysFlow.first().any { it.isNotBlank() } ||
+                        repo.groqApiKeysFlow.first().any { it.isNotBlank() }
+                    offBytes = LocalModels.ALL.map { LocalModels.file(context, it) }.filter { it.exists() }.sumOf { it.length() }
+                    offDialog = true
+                }
+            })
+        }
+        if (offDialog) {
+            val gb = "%.1f".format(offBytes / 1e9)
+            fun turnOff(deleteModels: Boolean) {
+                if (deleteModels) LocalModels.ALL.forEach { LocalModels.delete(context, it) }
+                LocalAi.close()
+                useLocal = false; LocalModels.setUseLocal(context, false); offDialog = false
+            }
+            AlertDialog(
+                onDismissRequest = { offDialog = false },
+                title = { Text("Apagar la IA local") },
+                text = {
+                    Column {
+                        if (!offHasKeys) Text(
+                            "⚠️ No has puesto ninguna API key. Sin una, las notas no se podrán procesar. " +
+                                "Añádela en \"IA en la nube (opcional)\" o deja encendida la IA local.",
+                            color = MaterialTheme.colorScheme.error
+                        )
+                        if (offBytes > 0) {
+                            if (!offHasKeys) Spacer(Modifier.height(8.dp))
+                            Text("Los modelos descargados ocupan $gb GB. Puedes borrarlos para liberar espacio; si vuelves a la IA local, se descargan otra vez.")
+                        }
+                        if (offHasKeys && offBytes == 0L) Text("Las notas se procesarán con Gemini/Groq usando tus API keys.")
+                    }
+                },
+                confirmButton = { TextButton(onClick = { turnOff(false) }) { Text("Apagar") } },
+                dismissButton = {
+                    Row {
+                        if (offBytes > 0) TextButton(onClick = { turnOff(true) }) { Text("Apagar y borrar modelos") }
+                        TextButton(onClick = { offDialog = false }) { Text("Cancelar") }
+                    }
+                }
+            )
         }
 
         // ---------- Texto ----------

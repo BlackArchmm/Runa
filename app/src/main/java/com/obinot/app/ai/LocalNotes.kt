@@ -324,10 +324,14 @@ Write in $language. Use ONLY what is explicitly said in this part. Output only t
     }
 
     // ---------- Título ----------
-    fun title(ctx: Context, text: String): String? {
+    /**
+     * [quality] = usar el modelo grande (el mismo que usará Resumir/Analizar justo después): así no se
+     * carga el 2B para el título y luego se descarga para cargar el 4B (ahorra una carga de modelo).
+     */
+    fun title(ctx: Context, text: String, quality: Boolean = false): String? {
         val system = """Write a title of 2 to 5 words for this voice note, in the same language as the text.
 Use only what the text is about. Output ONLY the title: no quotes, no final period, no emojis."""
-        val out = LocalAi.generate(ctx, system, text.take(1500), maxTokens = 24, s = Sampling(0.2f, 0.8f, 20, 0f))
+        val out = LocalAi.generate(ctx, system, text.take(1500), maxTokens = 24, s = Sampling(0.2f, 0.8f, 20, 0f), quality = quality)
         return out.lineSequence().firstOrNull { it.isNotBlank() }
             ?.trim()?.trim('"', '\'', '«', '»', '*', '#', ' ')?.removeSuffix(".")
             ?.take(80)?.ifBlank { null }

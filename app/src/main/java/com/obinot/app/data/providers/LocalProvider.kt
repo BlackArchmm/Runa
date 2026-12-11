@@ -61,9 +61,11 @@ class LocalProvider(private val appContext: Context) : AiProvider() {
         model: ProviderModel,
         audioFile: File
     ): String? = withContext(Dispatchers.IO) {
-        LocalAi.transcribeAudio(
+        val t = LocalAi.transcribeAudio(
             appContext, audioFile.absolutePath, com.obinot.app.ai.LocalModels.speechLanguage(appContext)
-        ).text.ifBlank { null }
+        )
+        com.obinot.app.ai.AudioSegments.save(audioFile.absolutePath, t.segments)
+        t.text.ifBlank { null }
     }
 
     companion object {
