@@ -65,6 +65,7 @@ import androidx.compose.material.icons.automirrored.filled.Label
 import androidx.compose.material.icons.automirrored.filled.Sort
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.AccessTime
+import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.Audiotrack
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Checklist
@@ -184,6 +185,17 @@ fun HistoryScreen(
     val sortMode by viewModel.sortMode.collectAsState()
 
     var selectionMode by remember { mutableStateOf(false) }
+    // Runa 1.0.4: chat general y modo de procesado a la vista.
+    var showNotesChat by remember { mutableStateOf(false) }
+    val runaSettings = remember { com.obinot.app.data.SettingsRepository(context) }
+    val aiTaskNow by runaSettings.aiTaskFlow.collectAsState(initial = 0)
+    if (showNotesChat) {
+        com.obinot.app.ui.components.NotesChatSheet(
+            loadNotes = { viewModel.notesForChat() },
+            onOpenNote = { id -> showNotesChat = false; onNoteClick(id) },
+            onDismiss = { showNotesChat = false }
+        )
+    }
     var selectedNotes by remember { mutableStateOf(setOf<Int>()) }
     var showSelectionMenu by remember { mutableStateOf(false) }
     var showDeleteDialog by remember { mutableStateOf(false) }
@@ -928,6 +940,41 @@ fun HistoryScreen(
                                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                                 verticalItemSpacing = 8.dp
                             ) {
+                                // Runa 1.0.4: modo de las notas nuevas + "Pregunta a tus notas", siempre a mano.
+                                if (!selectionMode && searchQuery.isBlank()) {
+                                    item(span = StaggeredGridItemSpan.FullLine, key = "runa_tools") {
+                                        Column(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp)) {
+                                            Text(
+                                                "Notas nuevas:",
+                                                style = MaterialTheme.typography.labelMedium,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                            )
+                                            Spacer(Modifier.height(4.dp))
+                                            SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
+                                                listOf("✏️ Corregir", "📝 Resumir", "🔍 Analizar").forEachIndexed { i, label ->
+                                                    SegmentedButton(
+                                                        selected = aiTaskNow == i,
+                                                        onClick = {
+                                                            coroutineScope.launch { runaSettings.saveAiTask(i) }
+                                                        },
+                                                        shape = SegmentedButtonDefaults.itemShape(index = i, count = 3),
+                                                        icon = {},
+                                                        label = { Text(label, maxLines = 1) }
+                                                    )
+                                                }
+                                            }
+                                            Spacer(Modifier.height(8.dp))
+                                            FilledTonalButton(
+                                                onClick = { showNotesChat = true },
+                                                modifier = Modifier.fillMaxWidth()
+                                            ) {
+                                                Icon(Icons.Default.AutoAwesome, contentDescription = null, modifier = Modifier.size(18.dp))
+                                                Spacer(Modifier.width(8.dp))
+                                                Text("Pregunta a tus notas")
+                                            }
+                                        }
+                                    }
+                                }
                                 if (pinnedNotes.isNotEmpty()) {
                                     item(span = StaggeredGridItemSpan.FullLine) {
                                         HistorySectionChip(

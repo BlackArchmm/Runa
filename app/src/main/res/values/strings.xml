@@ -52,14 +52,14 @@
 
     <string name="picker_title">Import to Runa</string>
     <string name="picker_tab_audio">Audio</string>
-    <string name="picker_tab_notes">.binot Notes</string>
+    <string name="picker_tab_notes">.runa Notes</string>
     <string name="picker_browse_files">Browse files</string>
     <string name="picker_permission_message">Runa needs permission to read files on this device.</string>
     <string name="picker_grant_access">Grant access</string>
     <string name="picker_no_audio">No audio files found.</string>
     <string name="picker_no_notes">No notes here. Only files exported by Runa show up automatically — use Browse files for the rest.</string>
     <string name="picker_load_more">Load more</string>
-    <string name="picker_binot_permission_aviso">To see your .binot and .zip files, Runa needs storage permission.</string>
+    <string name="picker_binot_permission_aviso">To see your .runa and .zip files, Runa needs storage permission.</string>
     <string name="picker_binot_permission_continue">Continue</string>
 
     <string name="sort_newest">Newest</string>
@@ -95,7 +95,7 @@
     <string name="record_import_audio_cd">Import audio</string>
     <string name="record_importing">Importing…</string>
     <string name="record_drop_to_import">Drop to import</string>
-    <string name="record_drop_subtitle">Audio files or .binot backups</string>
+    <string name="record_drop_subtitle">Audio files or .runa backups</string>
     <string name="record_note_saved">Note saved</string>
     <string name="record_no_text_to_save">No text to save</string>
     <string name="record_import_failed_audio">Failed to import audio file.</string>
@@ -206,7 +206,7 @@
     <string name="history_section_collection">Collection</string>
     <string name="history_fab_import">Import File</string>
     <string name="history_drop_to_import">Drop audio to import</string>
-    <string name="history_drop_subtitle">Audio files or .binot backups</string>
+    <string name="history_drop_subtitle">Audio files or .runa backups</string>
     <string name="history_label_name">Label Name</string>
     <string name="history_label_color">Color</string>
     <string name="history_create">Create</string>
@@ -233,7 +233,7 @@
 
     <string name="snackbar_importing">Importing file…</string>
     <string name="snackbar_import_failed">Failed to import file! Ensure the format is supported.</string>
-    <string name="snackbar_generating_binot">Generating .binot file…</string>
+    <string name="snackbar_generating_binot">Generating .runa file…</string>
     <string name="snackbar_generate_failed">Failed to generate file.</string>
     <string name="snackbar_note_moved_to_trash">Note moved to Trash</string>
     <string name="snackbar_name_saved">Name saved successfully!</string>
@@ -241,7 +241,7 @@
     <string name="snackbar_groq_saved">Groq Configuration saved!</string>
     <string name="snackbar_dynamic_enabled">Dynamic mode enabled!</string>
     <string name="snackbar_dynamic_needs_keys">Dynamic enabled, but Gemini and Groq keys are needed.</string>
-    <string name="share_chooser_title">Share .binot note via</string>
+    <string name="share_chooser_title">Share .runa note via</string>
     <string name="share_text_binot">Binot Note: %1$s</string>
 
     <!-- ============================================================ -->
@@ -374,11 +374,11 @@
     <string name="result_copy">Copy</string>
     <string name="result_play">Play</string>
     <string name="result_pause">Pause</string>
-    <string name="result_share_binot">Share .binot</string>
+    <string name="result_share_binot">Share .runa</string>
     <string name="result_share_binot_saved">Saved to Documents and ready to share</string>
     <string name="result_share_binot_not_saved">Ready to share (couldn\'t save to Documents)</string>
     <string name="result_share_text">Runa Note: %1$s</string>
-    <string name="result_share_chooser">Share .binot note via</string>
+    <string name="result_share_chooser">Share .runa note via</string>
 
     <string name="result_analyze_chip">Analyze</string>
     <string name="result_export_markdown">Export as Markdown</string>
@@ -580,7 +580,7 @@
     <string name="error_no_speech_detected">No clear speech detected in the recording.</string>
     <string name="error_explain_failed">Failed to generate explanation. Empty response.</string>
     <string name="error_note_empty">Note is empty!</string>
-    <string name="error_generate_binot_failed">Failed to generate .binot file</string>
+    <string name="error_generate_binot_failed">Failed to generate .runa file</string>
     <string name="error_file_ready">File ready!</string>
 
     <string name="http_400">Bad Request (400). File format or data is unrecognized.</string>
@@ -600,7 +600,7 @@
     <string name="http_generic">HTTP Error: %1$d - Please check your connection or API Key.</string>
     <string name="processing_failed">Processing failed: %1$s</string>
 
-    <string name="loading_generating_binot">Generating secure .binot package…</string>
+    <string name="loading_generating_binot">Generating secure .runa package…</string>
     <string name="loading_compressing">Compressing audio…</string>
     <string name="loading_compressing_pct">Compressing audio… %1$d%%</string>
     <string name="loading_transcribing_groq">Transcribing with Groq…</string>

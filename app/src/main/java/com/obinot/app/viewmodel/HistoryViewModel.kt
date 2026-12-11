@@ -68,6 +68,9 @@ class HistoryViewModel(
         (customLabels + noteLabels).distinct().sorted()
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
+    /** Runa 1.0.4: todas las notas (sin papelera) para el chat general. */
+    suspend fun notesForChat(): List<NoteEntity> = repository.getAllNotesSync()
+
     /**
      * Lista filtrada de notas.
      *

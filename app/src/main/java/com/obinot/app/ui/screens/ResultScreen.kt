@@ -47,6 +47,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
@@ -1232,6 +1233,24 @@ fun ResultScreen(
                                             Spacer(modifier = Modifier.width(8.dp))
                                             Text(stringResource(R.string.result_chat_button))
                                         }
+                                        // Runa 1.0.4: rehacer solo esta nota con otro modo.
+                                        Row(
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .padding(horizontal = 16.dp)
+                                                .horizontalScroll(rememberScrollState())
+                                        ) {
+                                            Text(
+                                                "Rehacer como:",
+                                                style = MaterialTheme.typography.labelMedium,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                            )
+                                            listOf("✏️ Corregir", "📝 Resumir", "🔍 Analizar").forEachIndexed { i, label ->
+                                                AssistChip(onClick = { viewModel.redoAs(i) }, label = { Text(label) })
+                                            }
+                                        }
                                     }
 
                                     if (note!!.audioPath != null && !isLoading) {
@@ -1302,8 +1321,48 @@ fun ResultScreen(
                                         )
                                     }
                                     // Runa: cancelar el procesado local en curso.
-                                    if (com.obinot.app.ai.LocalModels.useLocal(androidx.compose.ui.platform.LocalContext.current)) {
+                                    val localCtx = androidx.compose.ui.platform.LocalContext.current
+                                    if (com.obinot.app.ai.LocalModels.useLocal(localCtx)) {
+                                        // Runa 1.0.4: tiempo transcurrido y ayuda si tarda (móviles lentos).
+                                        var elapsedSec by remember { mutableStateOf(0) }
+                                        LaunchedEffect(Unit) { while (true) { kotlinx.coroutines.delay(1000); elapsedSec++ } }
+                                        val slow = remember { com.obinot.app.ai.LocalAi.qualityModelIsSlow(localCtx) == true }
+                                        var switched by remember { mutableStateOf(false) }
                                         Spacer(modifier = Modifier.height(8.dp))
+                                        Text(
+                                            "%d:%02d".format(elapsedSec / 60, elapsedSec % 60),
+                                            style = MaterialTheme.typography.labelMedium,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            modifier = Modifier.fillMaxWidth(),
+                                            textAlign = androidx.compose.ui.text.style.TextAlign.Center
+                                        )
+                                        if (elapsedSec >= 90 || slow) {
+                                            Spacer(modifier = Modifier.height(8.dp))
+                                            Text(
+                                                if (slow) "Tu móvil va lento con el modelo grande: esto puede tardar varios minutos. " +
+                                                    "Puedes salir de la app; seguirá trabajando con la notificación."
+                                                else "Está tardando. Puedes salir de la app: seguirá trabajando con la notificación.",
+                                                style = MaterialTheme.typography.bodySmall,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                modifier = Modifier.fillMaxWidth(),
+                                                textAlign = androidx.compose.ui.text.style.TextAlign.Center
+                                            )
+                                            if (slow && com.obinot.app.ai.LocalModels.autoByTask(localCtx) && !switched) {
+                                                TextButton(
+                                                    onClick = {
+                                                        com.obinot.app.ai.LocalModels.setAutoByTask(localCtx, false)
+                                                        switched = true
+                                                        android.widget.Toast.makeText(
+                                                            localCtx,
+                                                            "Hecho: a partir de la próxima nota se usa el modelo rápido. Puedes cambiarlo en Ajustes → IA local.",
+                                                            android.widget.Toast.LENGTH_LONG
+                                                        ).show()
+                                                    },
+                                                    modifier = Modifier.fillMaxWidth()
+                                                ) { Text("Usar el modelo rápido a partir de ahora") }
+                                            }
+                                        }
+                                        Spacer(modifier = Modifier.height(4.dp))
                                         TextButton(
                                             onClick = { com.obinot.app.ai.LocalAi.requestCancel() },
                                             modifier = Modifier.fillMaxWidth()

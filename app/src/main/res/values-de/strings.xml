@@ -52,14 +52,14 @@
 
     <string name="picker_title">In Runa importieren</string>
     <string name="picker_tab_audio">Audio</string>
-    <string name="picker_tab_notes">.binot-Notizen</string>
+    <string name="picker_tab_notes">.runa-Notizen</string>
     <string name="picker_browse_files">Dateien durchsuchen</string>
     <string name="picker_permission_message">Runa benötigt die Berechtigung, Dateien auf diesem Gerät zu lesen.</string>
     <string name="picker_grant_access">Zugriff gewähren</string>
     <string name="picker_no_audio">Keine Audiodateien gefunden.</string>
     <string name="picker_no_notes">Keine Notizen hier. Nur von Runa exportierte Dateien erscheinen automatisch — nutze „Dateien durchsuchen" für den Rest.</string>
     <string name="picker_load_more">Mehr laden</string>
-    <string name="picker_binot_permission_aviso">Um deine .binot- und .zip-Dateien zu sehen, benötigt Runa Speicherberechtigung.</string>
+    <string name="picker_binot_permission_aviso">Um deine .runa- und .zip-Dateien zu sehen, benötigt Runa Speicherberechtigung.</string>
     <string name="picker_binot_permission_continue">Weiter</string>
 
     <string name="sort_newest">Neueste</string>
@@ -95,7 +95,7 @@
     <string name="record_import_audio_cd">Audio importieren</string>
     <string name="record_importing">Wird importiert…</string>
     <string name="record_drop_to_import">Zum Importieren ablegen</string>
-    <string name="record_drop_subtitle">Audiodateien oder .binot-Backups</string>
+    <string name="record_drop_subtitle">Audiodateien oder .runa-Backups</string>
     <string name="record_note_saved">Notiz gespeichert</string>
     <string name="record_no_text_to_save">Kein Text zum Speichern</string>
     <string name="record_import_failed_audio">Audio konnte nicht importiert werden.</string>
@@ -206,7 +206,7 @@
     <string name="history_section_collection">Sammlung</string>
     <string name="history_fab_import">Datei importieren</string>
     <string name="history_drop_to_import">Audio zum Importieren ablegen</string>
-    <string name="history_drop_subtitle">Audiodateien oder .binot-Backups</string>
+    <string name="history_drop_subtitle">Audiodateien oder .runa-Backups</string>
     <string name="history_label_name">Label-Name</string>
     <string name="history_label_color">Farbe</string>
     <string name="history_create">Erstellen</string>
@@ -233,7 +233,7 @@
 
     <string name="snackbar_importing">Datei wird importiert…</string>
     <string name="snackbar_import_failed">Datei konnte nicht importiert werden!</string>
-    <string name="snackbar_generating_binot">.binot-Datei wird erstellt…</string>
+    <string name="snackbar_generating_binot">.runa-Datei wird erstellt…</string>
     <string name="snackbar_generate_failed">Datei konnte nicht erstellt werden.</string>
     <string name="snackbar_note_moved_to_trash">Notiz in den Papierkorb verschoben</string>
     <string name="snackbar_name_saved">Name gespeichert!</string>
@@ -241,7 +241,7 @@
     <string name="snackbar_groq_saved">Groq-Konfiguration gespeichert!</string>
     <string name="snackbar_dynamic_enabled">Dynamischer Modus aktiviert!</string>
     <string name="snackbar_dynamic_needs_keys">Dynamisch aktiviert, aber Gemini- und Groq-Schlüssel sind erforderlich.</string>
-    <string name="share_chooser_title">.binot-Notiz teilen über</string>
+    <string name="share_chooser_title">.runa-Notiz teilen über</string>
     <string name="share_text_binot">Binot-Notiz: %1$s</string>
 
     <!-- ============================================================ -->
@@ -374,11 +374,11 @@
     <string name="result_copy">Kopieren</string>
     <string name="result_play">Abspielen</string>
     <string name="result_pause">Pause</string>
-    <string name="result_share_binot">.binot teilen</string>
+    <string name="result_share_binot">.runa teilen</string>
     <string name="result_share_binot_saved">In Dokumente gespeichert und bereit zum Teilen</string>
     <string name="result_share_binot_not_saved">Bereit zum Teilen (konnte nicht gespeichert werden)</string>
     <string name="result_share_text">Runa-Notiz: %1$s</string>
-    <string name="result_share_chooser">.binot-Notiz teilen über</string>
+    <string name="result_share_chooser">.runa-Notiz teilen über</string>
 
     <string name="result_analyze_chip">Analysieren</string>
     <string name="result_export_markdown">Als Markdown exportieren</string>
@@ -580,7 +580,7 @@
     <string name="error_no_speech_detected">Keine klare Sprache in der Aufnahme erkannt.</string>
     <string name="error_explain_failed">Erklärung konnte nicht erstellt werden. Leere Antwort.</string>
     <string name="error_note_empty">Notiz ist leer!</string>
-    <string name="error_generate_binot_failed">.binot-Datei konnte nicht erstellt werden</string>
+    <string name="error_generate_binot_failed">.runa-Datei konnte nicht erstellt werden</string>
     <string name="error_file_ready">Datei bereit!</string>
 
     <string name="http_400">Ungültige Anfrage (400). Dateiformat oder Daten nicht erkannt.</string>
@@ -600,7 +600,7 @@
     <string name="http_generic">HTTP-Fehler: %1$d — Prüfe deine Verbindung oder den API-Schlüssel.</string>
     <string name="processing_failed">Verarbeitung fehlgeschlagen: %1$s</string>
 
-    <string name="loading_generating_binot">Sicheres .binot-Paket wird erstellt…</string>
+    <string name="loading_generating_binot">Sicheres .runa-Paket wird erstellt…</string>
     <string name="loading_compressing">Audio wird komprimiert…</string>
     <string name="loading_compressing_pct">Komprimierung… %1$d%%</string>
     <string name="loading_transcribing_groq">Transkription mit Groq…</string>

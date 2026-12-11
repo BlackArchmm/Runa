@@ -274,7 +274,7 @@ fun LocalAiSettingsContent() {
         // ---------- Hilos de CPU ----------
         Text("Hilos de CPU", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
         Text(
-            "Más hilos suele ir más rápido pero calienta y gasta más. Auto = ${(Runtime.getRuntime().availableProcessors() - 2).coerceIn(2, 6)} en este móvil (${Runtime.getRuntime().availableProcessors()} núcleos).",
+            "Más hilos suele ir más rápido pero calienta y gasta más. Auto = ${LocalAi.autoThreads()} en este móvil (${Runtime.getRuntime().availableProcessors()} núcleos, ${LocalAi.fastCores().takeIf { it > 0 } ?: "?"} grandes).",
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )

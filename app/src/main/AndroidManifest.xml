@@ -54,6 +54,7 @@
                 <data android:scheme="file" />
                 <data android:host="*" />
                 <data android:pathPattern=".*\\.binot" />
+                <data android:pathPattern=".*\\.runa" />
             </intent-filter>
 
             <!-- Filter 2: Tangkap dari WhatsApp/Telegram/Google Drive (content://) -->
@@ -102,6 +103,11 @@
             <!-- Obinot Local: mantiene viva la descarga de modelos con notificación de progreso. -->
             <service
                 android:name=".ai.ModelDownloadService"
+                android:exported="false"
+                android:foregroundServiceType="dataSync" />
+        <!-- Runa 1.0.4: mantiene vivo el procesado local (Vivo/MIUI congelan la app en segundo plano). -->
+        <service
+                android:name=".ai.ProcessingService"
                 android:exported="false"
                 android:foregroundServiceType="dataSync" />
 

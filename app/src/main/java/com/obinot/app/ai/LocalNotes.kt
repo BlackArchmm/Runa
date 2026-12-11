@@ -27,7 +27,7 @@ object LocalNotes {
 
     private const val GROUND_RULES = """RULES (most important first):
 1. Use ONLY information that is explicitly in the transcript. NEVER add ideas, interpretations, motives, conclusions or details the speaker did not say.
-2. Keep negations and conditions EXACTLY ("without X we cannot do Y" must stay "without X we cannot do Y"). Never invert or soften the meaning. A repeated "no, no" is still ONE negation ("X no, no, it wasn't" means it was NOT).
+2. Keep negations and conditions EXACTLY ("without X we cannot do Y" must stay "without X we cannot do Y"). Never invert or soften the meaning.
 3. Prefer the speaker's OWN words and short phrases from the transcript instead of paraphrasing: rewording is where meaning gets lost. Do not label points with categories and never comment on what is missing.
 4. Do not add qualifiers the speaker did not use (e.g. "individual", "important", "fundamental"). Do not exaggerate. Keep the speaker's tone.
 5. Output ONLY the result. No greetings, no comments, no explanations, no quotes around it.
@@ -37,7 +37,7 @@ object LocalNotes {
     /** Para el 4B: reformula con sus palabras y puede sacar conclusiones con sentido. */
     private const val GROUND_RULES_FLUENT = """RULES (most important first):
 1. Use ONLY information that is explicitly in the transcript. NEVER add ideas, interpretations, motives, conclusions or details the speaker did not say.
-2. Keep negations and conditions EXACTLY ("without X we cannot do Y" must stay "without X we cannot do Y"). Never invert or soften the meaning. A repeated "no, no" is still ONE negation ("X no, no, it wasn't" means it was NOT).
+2. Keep negations and conditions EXACTLY ("without X we cannot do Y" must stay "without X we cannot do Y"). Never invert or soften the meaning.
 3. Write in your own clear, concise words (short sentences), keeping negations exact. You may add a brief, sensible connection or takeaway when it clearly follows from what was said (e.g. "In short, ..."), but NEVER add facts, names, dates, events or opinions that were not said. Do not label points with categories and never comment on what is missing.
 4. Do not add qualifiers the speaker did not use (e.g. "individual", "important", "fundamental"). Do not exaggerate. Keep the speaker's tone.
 5. Output ONLY the result. No greetings, no comments, no explanations, no quotes around it.
@@ -65,7 +65,9 @@ object LocalNotes {
      */
     fun process(
         ctx: Context, raw: String, language: String, task: Int, format: Int,
-        onStatus: (String) -> Unit = {}
+        onStatus: (String) -> Unit = {},
+        /** Cuándo se grabó la nota: las fechas relativas ("mañana") se resuelven respecto a ese día. */
+        recordedAt: Long = System.currentTimeMillis()
     ): String {
         LocalAi.cancelRequested = false
         status = onStatus
@@ -83,7 +85,7 @@ object LocalNotes {
         // Resumir/Analizar: primero el modo estructurado (campos JSON con gramática, como Open Essential).
         if (task != 0 && words >= MIN_WORDS_TO_SUMMARIZE && text.length <= SINGLE_PASS_CHARS) {
             status(if (task == 1) "Resumiendo…" else "Analizando…")
-            val notes = StructuredNotes.extract(ctx, text, language)
+            val notes = StructuredNotes.extract(ctx, text, language, recordedAt)
             val md = notes?.let {
                 if (task == 1) StructuredNotes.renderSummary(it, language) else StructuredNotes.renderAnalysis(it, language)
             }
@@ -206,7 +208,7 @@ $GROUND_RULES"""
             "Use short paragraphs. Add '## ' subheadings only if there are several clearly different topics."
 
         val finalSystem = """You summarize voice notes for a notes app.
-Task: write a SHORT summary with the most important ideas of the narration, so someone can read it instead of listening to the recording. Keep only what matters, in the same order; drop repetitions, filler and minor details, and keep any concrete detail that was said (things to do, names, dates, numbers). Keep the people the speaker names (only those), when it happened if said, and the speaker's final conclusion or message if there is one. Keep the person exactly as spoken: 'I' stays 'I' (never turn it into 'we', and never write 'the speaker'), and mention only people the speaker actually names. Choose the most useful shape for what was said: if it is mainly a list (things to buy, bring or do), output a clean list with quantities ('- 2 fundas'), grouped under a short label per purpose when there are several purposes; otherwise give the key ideas and the speaker's conclusion.  You may join related ideas and add short connecting words ("so", "because", "also") so it reads naturally, but every fact must come from the transcript. Length: $size.
+Task: write a SHORT summary with the most important ideas of the narration, so someone can read it instead of listening to the recording. Keep only what matters, in the same order; drop repetitions, filler and minor details, and keep any concrete detail that was said (things to do, names, dates, numbers). Keep the people the speaker names (only those), when it happened if said, and the speaker's final conclusion or message if there is one. Keep the person exactly as spoken: 'I' stays 'I' (never turn it into 'we', and never write 'the speaker'), and mention only people the speaker actually names. Choose the most useful shape for what was said: if it is mainly a list (things to buy, bring or do), output a clean list with the quantity first on each line, grouped under a short label per purpose when there are several purposes; otherwise give the key ideas and the speaker's conclusion.  You may join related ideas and add short connecting words ("so", "because", "also") so it reads naturally, but every fact must come from the transcript. Length: $size.
 $layout
 Write in $language.
 
@@ -237,7 +239,7 @@ ${rules(ctx)}"""
     private fun summarizeShort(ctx: Context, text: String, language: String, format: Int, words: Int): String {
         val layout = if (format == 1) "Use bullet points ('- '), as few as possible." else "Write 1 or 2 short sentences, or a short list if it is a list of items."
         val system = """You summarize very short voice notes for a notes app.
-Task: make the note more useful than the raw transcript: the main idea first, then the concrete details (what, how many, for what, when). Choose the most useful shape for what was said: if it is mainly a list (things to buy, bring or do), output a clean list with quantities ('- 2 fundas'), grouped under a short label per purpose when there are several purposes; otherwise give the key ideas and the speaker's conclusion. Keep the person exactly as spoken: 'I' stays 'I' (never turn it into 'we', and never write 'the speaker'), and mention only people the speaker actually names. Do not add context, explanations, advice or conclusions that were not said; if the note is just one idea, write just that idea.
+Task: make the note more useful than the raw transcript: the main idea first, then the concrete details (what, how many, for what, when). Choose the most useful shape for what was said: if it is mainly a list (things to buy, bring or do), output a clean list with the quantity first on each line, grouped under a short label per purpose when there are several purposes; otherwise give the key ideas and the speaker's conclusion. Keep the person exactly as spoken: 'I' stays 'I' (never turn it into 'we', and never write 'the speaker'), and mention only people the speaker actually names. Do not add context, explanations, advice or conclusions that were not said; if the note is just one idea, write just that idea.
 $layout No '##' headings.
 Write in $language.
 
@@ -253,7 +255,7 @@ Task: write ONLY these sections, using EXACTLY these headings:
 ## $hKey
 ONE sentence with the single most important thing in the note.
 ## $hMain
-Bullet points ('- ') with the concrete details (items with quantities, what, for what, when). Choose the most useful shape for what was said: if it is mainly a list (things to buy, bring or do), use a clean list with quantities ('- 2 fundas'), grouped under a short label per purpose when there are several purposes; otherwise give the key ideas and the speaker's conclusion. 
+Bullet points ('- ') with the concrete details (items with quantities, what, for what, when). Choose the most useful shape for what was said: if it is mainly a list (things to buy, bring or do), use a clean list with the quantity first on each line, grouped under a short label per purpose when there are several purposes; otherwise give the key ideas and the speaker's conclusion. 
 ## $hTask
 ONLY if the speaker explicitly says something must be done; otherwise OMIT this section entirely.
 Nothing else: no other sections, no tone, no advice, no context that was not said. Keep the person exactly as spoken: 'I' stays 'I' (never turn it into 'we', and never write 'the speaker'), and mention only people the speaker actually names. 

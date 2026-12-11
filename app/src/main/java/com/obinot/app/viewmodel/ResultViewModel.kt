@@ -246,6 +246,24 @@ class ResultViewModel(
         }
     }
 
+    /**
+     * Runa 1.0.4: "Rehacer como…" — vuelve a procesar SOLO esta nota con otro modo
+     * (0 Corregir, 1 Resumir, 2 Analizar), sin tocar el modo por defecto de las notas nuevas.
+     */
+    fun redoAs(task: Int) {
+        val currentNote = _note.value ?: return
+        if (currentNote.rawText.isBlank()) return
+        if (currentNote.rawText == AudioRecorderManager.PENDING_TRANSCRIPTION) return
+        if (_isLoading.value) return
+        viewModelScope.launch {
+            val lang = com.obinot.app.data.SettingsRepository.resolveAiLanguage(settingsRepository.aiLanguageFlow.first())
+            val format = settingsRepository.aiFormatFlow.first()
+            val currentMeta = "<!--BINOT_META:${lang}_${task}_${format}-->"
+            val provider = com.obinot.app.ai.LocalAi.effectiveProvider(appContext, settingsRepository.aiProviderFlow.first())
+            processTextAuto(currentNote, lang, task, format, currentMeta, provider)
+        }
+    }
+
     fun saveReadingFont(mode: Int) {
         viewModelScope.launch { settingsRepository.saveReadingFont(mode) }
     }
@@ -276,7 +294,7 @@ class ResultViewModel(
             //    es más confiable para intents de share).
             var savedToDocuments = false
             if (shareUri != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                val safeName = "${currentNote.title.ifBlank { "Runa_Note" }}.binot"
+                val safeName = "${currentNote.title.ifBlank { "Runa_Note" }}.runa"
                 savedToDocuments = ImportExportHelper
                     .copyUriToDocuments(context, shareUri, safeName) != null
             }
@@ -329,7 +347,7 @@ class ResultViewModel(
 
     fun updateTitle(newTitle: String) {
         val currentNote = _note.value ?: return
-        val updatedNote = currentNote.copy(title = newTitle, timestamp = System.currentTimeMillis())
+        val updatedNote = currentNote.copy(title = newTitle)
         _note.value = updatedNote
         viewModelScope.launch { noteRepository.update(updatedNote) }
     }
@@ -340,7 +358,7 @@ class ResultViewModel(
             rawText = newRawText,
             originalRawText = null,
             summary = null,
-            timestamp = System.currentTimeMillis()
+            timestamp = currentNote.timestamp
         )
         _note.value = updatedNote
         _processingFailed.value = false
@@ -364,7 +382,7 @@ class ResultViewModel(
         val updated = currentNote.copy(
             rawText = AudioRecorderManager.PENDING_TRANSCRIPTION,
             summary = null,
-            timestamp = System.currentTimeMillis()
+            timestamp = currentNote.timestamp
         )
         _note.value = updated
         _processingFailed.value = false
@@ -428,7 +446,7 @@ class ResultViewModel(
         }
 
         val newLabelString = if (currentLabels.isEmpty()) null else currentLabels.joinToString("|")
-        val updatedNote = currentNote.copy(label = newLabelString, timestamp = System.currentTimeMillis())
+        val updatedNote = currentNote.copy(label = newLabelString)
         _note.value = updatedNote
 
         viewModelScope.launch(Dispatchers.IO) {
@@ -450,7 +468,7 @@ class ResultViewModel(
     fun restoreRawText() {
         val currentNote = _note.value ?: return
         if (currentNote.summary == null) return
-        val updatedNote = currentNote.copy(summary = null, timestamp = System.currentTimeMillis())
+        val updatedNote = currentNote.copy(summary = null)
         _note.value = updatedNote
         _processingFailed.value = false
         viewModelScope.launch { noteRepository.update(updatedNote) }
@@ -470,7 +488,7 @@ class ResultViewModel(
         val trimmed = newCleanSummary.trimEnd()
         val newSummary = if (metaTag != null) "$trimmed\n\n$metaTag" else trimmed
 
-        val updated = currentNote.copy(summary = newSummary, timestamp = System.currentTimeMillis())
+        val updated = currentNote.copy(summary = newSummary)
         _note.value = updated
         viewModelScope.launch { noteRepository.update(updated) }
     }
@@ -502,7 +520,7 @@ class ResultViewModel(
         val newClean = lines.joinToString("\n")
         val newSummary = if (metaTag != null) "$newClean\n\n$metaTag" else newClean
 
-        val updated = currentNote.copy(summary = newSummary, timestamp = System.currentTimeMillis())
+        val updated = currentNote.copy(summary = newSummary)
         _note.value = updated
         viewModelScope.launch { noteRepository.update(updated) }
     }
@@ -793,7 +811,7 @@ class ResultViewModel(
                 }
                 jsonArray.put(newObj)
             }
-            val updatedNote = currentNote.copy(highlightsInfo = jsonArray.toString(), timestamp = System.currentTimeMillis())
+            val updatedNote = currentNote.copy(highlightsInfo = jsonArray.toString())
             _note.value = updatedNote
             viewModelScope.launch { noteRepository.update(updatedNote) }
         } catch (e: Exception) { e.printStackTrace() }
@@ -812,7 +830,7 @@ class ResultViewModel(
                 if (!(sameSpot || sameLegacyText)) newArray.put(obj)
             }
             val updatedString = if (newArray.length() == 0) null else newArray.toString()
-            val updatedNote = currentNote.copy(highlightsInfo = updatedString, timestamp = System.currentTimeMillis())
+            val updatedNote = currentNote.copy(highlightsInfo = updatedString)
             _note.value = updatedNote
             viewModelScope.launch { noteRepository.update(updatedNote) }
         } catch (e: Exception) { e.printStackTrace() }
@@ -929,7 +947,7 @@ class ResultViewModel(
 
                 launch(Dispatchers.Main) {
                     if (transcript != null && !transcript.contains("[No speech detected]")) {
-                        val updatedNote = workingNote.copy(rawText = transcript, timestamp = System.currentTimeMillis())
+                        val updatedNote = workingNote.copy(rawText = transcript)
                         _note.value = updatedNote
                         noteRepository.update(updatedNote)
 
@@ -1114,10 +1132,11 @@ class ResultViewModel(
                     launch(Dispatchers.Main) { _loadingMessage.value = "Procesando en el móvil…" }
                     val onStatus: (String) -> Unit = { msg ->
                         viewModelScope.launch(Dispatchers.Main) { _loadingMessage.value = msg }
+                        com.obinot.app.ai.ProcessingService.update(appContext, msg)
                     }
                     com.obinot.app.ai.LocalAi.statusListener = onStatus
                     try {
-                        com.obinot.app.ai.LocalNotes.process(appContext, currentNote.rawText, language, task, format, onStatus)
+                        com.obinot.app.ai.LocalNotes.process(appContext, currentNote.rawText, language, task, format, onStatus, currentNote.timestamp)
                             .ifBlank { null }
                     } finally {
                         com.obinot.app.ai.LocalAi.statusListener = null
@@ -1137,7 +1156,7 @@ class ResultViewModel(
                         val (colorlessText, colorJson) = com.obinot.app.utils.ColorSpans.extract(cleanedText)
                         val finalOutput = colorlessText + "\n\n" + metaTag
 
-                        val updatedNote = currentNote.copy(summary = finalOutput, colorSpans = colorJson, timestamp = System.currentTimeMillis())
+                        val updatedNote = currentNote.copy(summary = finalOutput, colorSpans = colorJson)
                         _note.value = updatedNote
                         noteRepository.update(updatedNote)
                     } else {

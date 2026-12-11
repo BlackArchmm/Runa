@@ -54,24 +54,26 @@ object StructuredNotes {
     }
 
     private fun prompt(language: String, today: LocalDate): String {
-        val day = today.format(DateTimeFormatter.ofPattern("EEEE yyyy-MM-dd", Locale.ENGLISH))
+        val f = DateTimeFormatter.ofPattern("EEEE yyyy-MM-dd", Locale.ENGLISH)
+        val day = today.format(f)
+        val tomorrow = today.plusDays(1).format(f)
         return """You turn a voice note into short notes for the person who recorded it.
-(For resolving words like "tomorrow" or "next Friday" only: today is $day.)
+(For resolving dates only: the note was recorded on $day; "today"/"tonight" = $day, "tomorrow" = $tomorrow. If the note says only a time, e.g. "at 10 at night", the date is $day.)
 Reply with only one JSON object with these keys in this order. Leave a field empty ("" or []) when the note doesn't say it; never guess.
 - "important": ONE sentence with the most useful thing to remember, preferring something the person has to DO (a purchase, a task, an appointment) over a comment.
 - "summary": 1-2 sentences with what the note is about.
 - "points": up to 5 other key points, one short sentence each. Do not repeat "important", the items or the tasks.
-- "items": if the note lists things (to buy, bring, pack...), one entry per thing with its quantity as a number ("12 tornillos", "2 camas"). Otherwise [].
-- "tasks": things the person says they have to do, as {"title": ..., "due": "yyyy-MM-dd" or ""}; the due date only if the note gives one (resolve "tomorrow" with today's date). If a task is buying the listed items, don't repeat the list in it ("Ir a la tienda a comprar lo de la lista").
+- "items": if the note lists things (to buy, bring, pack...), one entry per thing, starting with its quantity written in digits when the note gives one. Otherwise [].
+- "tasks": things the person says they have to do, as {"title": ..., "due": "yyyy-MM-dd" or ""}; the due date only if the note gives one (resolve "tomorrow" with today's date). If a task is buying the listed items, don't repeat the whole list in it: just refer to the list.
 - "events": appointments or plans with a date, as {"title", "start": "yyyy-MM-ddTHH:mm" or "yyyy-MM-dd", "place"}; only when the note gives the date.
 Write every value in $language, in FIRST PERSON as the person's own notes ("Tengo que...", "Mañana voy a..."); never "the user", "the speaker" or "the person".
 Copy names, places, numbers and words exactly as said. Keep negations exactly: if something was NOT the case, say it was NOT. Use only what the note says: no advice, no opinions, no context that was not said."""
     }
 
     /** null si el modelo no devolvió un JSON válido (entonces se usa el camino de texto libre). */
-    fun extract(ctx: Context, text: String, language: String): Notes? {
+    fun extract(ctx: Context, text: String, language: String, recordedAt: Long = System.currentTimeMillis()): Notes? {
         val raw = LocalAi.generate(
-            ctx, prompt(language, LocalDate.now()), "Voice note transcript (may contain recognition mistakes):\n\"\"\"\n$text\n\"\"\"",
+            ctx, prompt(language, java.time.Instant.ofEpochMilli(recordedAt).atZone(java.time.ZoneId.systemDefault()).toLocalDate()), "Voice note transcript (may contain recognition mistakes):\n\"\"\"\n$text\n\"\"\"",
             maxTokens = MAX_TOKENS, s = Sampling.NOTES, quality = true, grammar = GRAMMAR
         )
         return try { parse(raw) } catch (e: Exception) {
@@ -88,10 +90,30 @@ Copy names, places, numbers and words exactly as said. Keep negations exactly: i
         val events = j.optJSONArray("events")?.let { a -> (0 until a.length()).mapNotNull { i ->
             a.optJSONObject(i)?.let { Event(it.optString("title").trim(), it.optString("start").trim(), it.optString("place").trim()) } } }
             ?.filter { it.title.isNotEmpty() && it.start.isNotEmpty() } ?: emptyList()
+        val points = strs(j.optJSONArray("points")).map(::firstPerson)
+        var important = firstPerson(j.optString("important").trim())
+        // Si el modelo deja "important" vacío: lo más útil suele ser la primera cita o tarea.
+        if (important.isEmpty()) important = events.firstOrNull()?.title ?: tasks.firstOrNull()?.title ?: ""
         return Notes(
-            j.optString("important").trim(), j.optString("summary").trim(), strs(j.optJSONArray("points")),
+            important, firstPerson(j.optString("summary").trim()), points,
             strs(j.optJSONArray("items")), tasks, events
         )
+    }
+
+    /**
+     * Quita arranques en tercera persona que el modelo pone aunque se le pida lo contrario:
+     * "La nota menciona que…", "El hablante dice…", "El usuario quiere…", "In this note…".
+     */
+    private val VERBS = "menciona|habla de|dice|indica|comenta|explica|cuenta|describe|recoge|mentions|says|talks about|describes"
+    private val THIRD_PERSON = Regex(
+        "^(?:(?:en )?(?:la nota|el audio|la grabaci[oó]n|this note|the note|the recording) (?:$VERBS)(?: que| that)?" +
+            "|(?:el hablante|el usuario|the speaker|the user)(?: (?:$VERBS))?(?: que| that)?)[\\s,:]*",
+        RegexOption.IGNORE_CASE
+    )
+    private fun firstPerson(s: String): String {
+        val t = s.replace(THIRD_PERSON, "").trim()
+        if (t.isEmpty() || t == s) return s
+        return t.replaceFirstChar { it.uppercase() }
     }
 
     // ---------- Markdown ----------

@@ -64,7 +64,7 @@ object ImportExportHelper {
         try {
             val cacheDir = File(context.cacheDir, "shared_notes").apply { mkdirs() }
             val safeTitle = note.title.ifBlank { "Runa_Note" }.replace(Regex("[^a-zA-Z0-9.-]"), "_")
-            val fileName = "${safeTitle}.binot"
+            val fileName = "${safeTitle}.runa"
             val outFile = File(cacheDir, fileName)
 
             FileOutputStream(outFile).use { output ->
@@ -141,7 +141,7 @@ object ImportExportHelper {
 
                 android.util.Log.i(
                     "ImportExportHelper",
-                    "Saved .binot to Documents: $targetUri"
+                    "Guardado .runa en Documentos: $targetUri"
                 )
                 targetUri
             } catch (e: Exception) {

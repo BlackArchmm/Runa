@@ -104,13 +104,74 @@ object LocalAi {
         if (LocalModels.useLocal(ctx)) PROVIDER_LOCAL else cloudProvider
 
     /**
-     * Hilos de CPU: todos menos 2 (para la UI y el sistema), entre 2 y 6. En un móvil de
-     * 8 núcleos son 6, que aprovecha los núcleos grandes sin ahogar al resto.
+     * Hilos de CPU (automático). En móviles con 4 o más núcleos rápidos: todos menos 2, entre 2 y 6.
+     * En chips de gama de entrada con solo 2 núcleos rápidos (p. ej. Dimensity 6300: 2×A76 + 6×A55),
+     * meter 6 hilos hace que los lentos frenen a los rápidos: ahí se usan 4.
      */
     fun threads(ctx: Context): Int {
         val cores = Runtime.getRuntime().availableProcessors()
         val chosen = LocalModels.threadsSetting(ctx)
-        return if (chosen > 0) chosen.coerceIn(1, cores) else (cores - 2).coerceIn(2, 6)
+        if (chosen > 0) return chosen.coerceIn(1, cores)
+        return autoThreads()
+    }
+
+    /** Lo que usa "Auto" en este móvil (se calcula una vez). */
+    fun autoThreads(): Int = autoThreadsValue
+    private val autoThreadsValue: Int by lazy {
+        val cores = Runtime.getRuntime().availableProcessors()
+        val fast = fastCores()
+        if (fast in 1..3) minOf(4, cores).coerceAtLeast(2) else (cores - 2).coerceIn(2, 6)
+    }
+
+    /**
+     * Núcleos de eficiencia conocidos ("CPU part" de /proc/cpuinfo): Cortex-A35/A53/A55/A510/A520 y
+     * los Kryo "Silver" de Qualcomm. Todo lo demás (A7x, X, Oryon…) cuenta como núcleo grande.
+     */
+    private val LITTLE_PARTS = setOf(0xd04, 0xd03, 0xd05, 0xd46, 0xd80, 0x801, 0x803, 0x805)
+
+    /**
+     * Núcleos grandes del chip (0 = no se sabe). Se mira el tipo de núcleo, no la frecuencia:
+     * en gamas altas los 6 núcleos "de rendimiento" van algo más bajos que los 2 "prime" pero
+     * son igual de grandes; en gamas de entrada (Dimensity 6300) los 6 son A55 de verdad.
+     */
+    fun fastCores(): Int = try {
+        val parts = java.io.File("/proc/cpuinfo").readLines()
+            .filter { it.startsWith("CPU part") }
+            .mapNotNull { it.substringAfter(':').trim().removePrefix("0x").toIntOrNull(16) }
+        val cores = Runtime.getRuntime().availableProcessors()
+        if (parts.size == cores) parts.count { it !in LITTLE_PARTS }
+        else {
+            // Sin tipo por núcleo: por frecuencia, con margen amplio (los "de rendimiento" suelen ir al 75-80 %).
+            val freqs = (0 until cores).mapNotNull { i ->
+                java.io.File("/sys/devices/system/cpu/cpu$i/cpufreq/cpuinfo_max_freq").takeIf { it.canRead() }
+                    ?.readText()?.trim()?.toLongOrNull()
+            }
+            val max = freqs.maxOrNull() ?: 0L
+            if (max <= 0L || freqs.size != cores) 0 else freqs.count { it >= max * 6 / 10 }
+        }
+    } catch (_: Exception) { 0 }
+
+    // ---------- Velocidad medida (aviso de móvil lento) ----------
+    /** Caracteres por segundo que genera cada modelo en este móvil (media móvil, sin contar la carga). */
+    fun measuredSpeed(ctx: Context, modelId: String): Float =
+        ctx.getSharedPreferences("local_ai", Context.MODE_PRIVATE).getFloat("speed_$modelId", 0f)
+
+    private fun recordSpeed(ctx: Context, modelId: String?, chars: Int, ms: Long) {
+        if (modelId == null || chars < 40 || ms < 500) return
+        val v = chars * 1000f / ms
+        val p = ctx.getSharedPreferences("local_ai", Context.MODE_PRIVATE)
+        val old = p.getFloat("speed_$modelId", 0f)
+        p.edit().putFloat("speed_$modelId", if (old <= 0f) v else old * 0.6f + v * 0.4f).apply()
+    }
+
+    /** Por debajo de esto (≈ 3-4 tokens/s) un resumen con ese modelo tarda varios minutos. */
+    const val SLOW_CHARS_PER_SEC = 15f
+
+    /** ¿El modelo que se usará para Resumir/Analizar va lento en este móvil? (null = aún no medido) */
+    fun qualityModelIsSlow(ctx: Context): Boolean? {
+        val m = LocalModels.textModelFor(ctx, quality = true)
+        val sp = measuredSpeed(ctx, m.id)
+        return if (sp <= 0f) null else sp < SLOW_CHARS_PER_SEC
     }
 
     // ---------- Carga de motores ----------
@@ -169,6 +230,13 @@ object LocalAi {
         grammar: String? = null
     ): String = synchronized(lock) {
         checkCancelled()
+        ProcessingService.begin(ctx)
+        try { generateLocked(ctx, system, user, maxTokens, s, quality, grammar) } finally { ProcessingService.end() }
+    }
+
+    private fun generateLocked(
+        ctx: Context, system: String, user: String, maxTokens: Int, s: Sampling, quality: Boolean, grammar: String?
+    ): String {
         val handle = ensureLlama(ctx, quality)
         busyHandle = handle to "llama"
         try {
@@ -177,8 +245,11 @@ object LocalAi {
                 handle, chatPrompt(system, user).toByteArray(Charsets.UTF_8), null, 0, 0, maxTokens,
                 s.temp, s.topP, s.topK, s.presencePenalty, grammar?.toByteArray(Charsets.UTF_8)
             )
-            Log.i(TAG, "texto [$llamaModelId${if (quality) ", calidad" else ""}]: ${SystemClock.elapsedRealtime() - t0} ms; ${memLine()}")
-            String(out, Charsets.UTF_8).replace("<think>", "").replace("</think>", "").trim()
+            val ms = SystemClock.elapsedRealtime() - t0
+            Log.i(TAG, "texto [$llamaModelId${if (quality) ", calidad" else ""}]: $ms ms; ${memLine()}")
+            val text = String(out, Charsets.UTF_8).replace("<think>", "").replace("</think>", "").trim()
+            recordSpeed(ctx, llamaModelId, text.length, ms)
+            return text
         } catch (e: RuntimeException) {
             if (cancelRequested) throw AiException("Cancelado.")
             throw AiException(e.message ?: "El modelo se paró con un error.", e)
@@ -198,7 +269,8 @@ object LocalAi {
             throw AiException("No se pudo decodificar la grabación (${e.javaClass.simpleName}).", e)
         }
         if (pcm.isEmpty()) throw AiException("La grabación está vacía.")
-        val t = transcribePcm(ctx, pcm, language)
+        ProcessingService.begin(ctx)
+        val t = try { transcribePcm(ctx, pcm, language) } finally { ProcessingService.end() }
         val text = stripNonSpeech(t.text)
         if (text.isBlank()) throw AiException(
             "No se ha detectado voz en la grabación. Habla más cerca del micrófono o graba unos segundos más."
@@ -284,6 +356,23 @@ object LocalAi {
                 sb.append("❌ Texto (${tm.label}): ${e.userMessage}\n")
             }
         } else sb.append("⏳ Texto: ${tm.label} no está descargado\n")
+
+        // Runa 1.0.4: velocidad del modelo que se usa para Resumir/Analizar (aviso de móvil lento).
+        val qm = LocalModels.textModelFor(ctx, quality = true)
+        if (LocalModels.isReady(qm)) {
+            try {
+                generate(ctx, "Escribes en español.", "Escribe un párrafo de unas 40 palabras sobre un paseo por la playa.", 96,
+                    Sampling(0.7f, 0.9f, 40, 0f), quality = true)
+                val sp = measuredSpeed(ctx, qm.id)
+                val label = qm.label.substringBefore(" ·")
+                if (sp > 0f) sb.append(
+                    if (sp < SLOW_CHARS_PER_SEC) "🐢 Resumir/Analizar ($label): lento en este móvil (~${sp.toInt()} letras/s). " +
+                        "Un resumen puede tardar minutos: mejor desactivar \"Modelo según la tarea\" o usar un modelo más pequeño.\n"
+                    else "⚡ Resumir/Analizar ($label): ~${sp.toInt()} letras/s, va bien.\n"
+                )
+            } catch (e: AiException) { sb.append("❌ Resumir/Analizar: ${e.userMessage}\n") }
+        }
+        sb.append("🧵 Hilos: ${threads(ctx)} (núcleos rápidos: ${fastCores().takeIf { it > 0 } ?: "?"} de ${Runtime.getRuntime().availableProcessors()})\n")
 
         val sm = LocalModels.selected(ctx, ModelKind.SPEECH)
         if (LocalModels.isReady(sm)) {

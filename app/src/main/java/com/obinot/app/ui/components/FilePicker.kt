@@ -705,8 +705,8 @@ private fun queryBinotFiles(
         MediaStore.Files.FileColumns.SIZE,
         MediaStore.Files.FileColumns.DATE_MODIFIED
     )
-    val selection = "(${MediaStore.Files.FileColumns.DISPLAY_NAME} LIKE ? OR ${MediaStore.Files.FileColumns.DISPLAY_NAME} LIKE ?)"
-    val args = arrayOf("%.binot", "%.zip")
+    val selection = "(${MediaStore.Files.FileColumns.DISPLAY_NAME} LIKE ? OR ${MediaStore.Files.FileColumns.DISPLAY_NAME} LIKE ? OR ${MediaStore.Files.FileColumns.DISPLAY_NAME} LIKE ?)"
+    val args = arrayOf("%.runa", "%.binot", "%.zip")
     val sortOrderSql = "${MediaStore.Files.FileColumns.DATE_MODIFIED} DESC"
 
     val result = mutableListOf<BinotNoteFileInfo>()
