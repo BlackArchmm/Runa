@@ -289,6 +289,24 @@ object LocalAi {
     }
 
     private fun transcribePcm(ctx: Context, pcm: FloatArray, language: String): Transcript = synchronized(lock) {
+        // Runa 1.0.5: Parakeet (sherpa-onnx) en vez de Whisper si es el modelo de voz elegido.
+        if (LocalModels.selected(ctx, ModelKind.SPEECH).id == LocalModels.PARAKEET.id) {
+            LocalModels.ensureChecked(ctx)
+            engineProblem?.let { throw AiException(it) }
+            if (!LocalModels.isReady(LocalModels.PARAKEET)) throw AiException("El modelo de voz (${LocalModels.PARAKEET.label}) no está descargado.")
+            // Liberar los otros motores: la RAM es para la voz.
+            if (llama != 0L) { NativeLlama.nativeFree(llama); llama = 0L; llamaModelId = null }
+            if (whisper != 0L) { NativeWhisper.nativeFree(whisper); whisper = 0L; whisperModelId = null }
+            return try {
+                Parakeet.transcribe(ctx, pcm, threads(ctx)) { cancelRequested }
+            } catch (e: AiException) { throw e
+            } catch (e: Throwable) {
+                throw AiException("Falló el reconocimiento de voz (Parakeet): ${e.message ?: e.javaClass.simpleName}", e)
+            } finally {
+                // Igual que con Whisper: se libera al acabar, el siguiente paso necesita la RAM.
+                Parakeet.free()
+            }
+        }
         val handle = ensureWhisper(ctx)
         busyHandle = handle to "whisper"
         try {

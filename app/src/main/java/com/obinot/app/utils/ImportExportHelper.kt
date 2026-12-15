@@ -188,6 +188,9 @@ object ImportExportHelper {
                 put("summary", note.summary)
                 put("highlightsInfo", note.highlightsInfo)
                 put("colorSpans", note.colorSpans)
+                // Runa 1.0.5: fecha de grabación (las fechas "mañana" dependen de ella) y modos guardados.
+                put("timestamp", note.timestamp)
+                put("aiResults", note.aiResults)
                 put("label", note.label)
                 put("hasAudio", note.audioPath != null)
             }
@@ -466,6 +469,8 @@ object ImportExportHelper {
                     summary = if (json.isNull("summary")) null else json.optString("summary"),
                     highlightsInfo = if (json.isNull("highlightsInfo")) null else json.optString("highlightsInfo"),
                     colorSpans = if (json.isNull("colorSpans")) null else json.optString("colorSpans").ifBlank { null },
+                    timestamp = json.optLong("timestamp", 0L).takeIf { it > 0L } ?: System.currentTimeMillis(),
+                    aiResults = if (json.isNull("aiResults")) null else json.optString("aiResults").ifBlank { null },
                     label = if (json.isNull("label")) null else json.optString("label"),
                     audioPath = finalAudioPath
                 )

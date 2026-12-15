@@ -65,17 +65,26 @@ Reply with only one JSON object with these keys in this order. Leave a field emp
 - "important": ONE sentence with the most useful thing to remember, preferring something the person has to DO (a purchase, a task, an appointment) over a comment.
 - "summary": 1-2 sentences with what the note is about.
 - "points": up to 5 other key points, one short sentence each. Do not repeat "important", the items or the tasks.
-- "items": if the note lists things (to buy, bring, pack...), one entry per thing, starting with its quantity written in digits when the note gives an exact one. Keep the unit or container the quantity counts (boxes, kilos, bags, bottles...): if it counts containers, write the containers, never that number of single things. A vague amount ("some", "a few", "half") gets no number. Otherwise [].
+- "items": if the note lists things (to buy, bring, pack...), one entry per thing, starting with its quantity written in digits when the note gives an exact one. Keep the unit or container the quantity counts (boxes, kilos, bags, bottles...): if it counts containers, write the containers, never that number of single things. A vague or missing amount ("some", "a few", "half") gets no number: then write only the thing, with nothing added. Otherwise [].
 - "tasks": EVERY separate thing the person says they have to do, one per task and in the order said, also the ones for later days, as {"title": ..., "due": "yyyy-MM-ddTHH:mm" when a time is said, "yyyy-MM-dd" with only a day, or ""}; the due date only if the note gives one. If a task is buying the listed items, don't repeat the whole list in it: just refer to the list.
 - "events": appointments or planned outings with a date, as {"title", "start": "yyyy-MM-ddTHH:mm" or "yyyy-MM-dd", "place"}; only when the note gives the date. A time to wake up or get up is not an event. Don't repeat an event as a task.
 Write every value in $language, in FIRST PERSON as the person's own notes ("Tengo que...", "Mañana voy a..."), with first-person possessives for their own family and things; never "the user", "the speaker", "the person", or third-person verbs and possessives about them.
 Copy names, places, numbers and words exactly as said. Keep negations exactly: if something was NOT the case, say it was NOT. Use only what the note says: no advice, no opinions, no context that was not said."""
     }
 
+    /**
+     * Día de referencia para "hoy/mañana". De madrugada (antes de las 5) la gente sigue hablando del
+     * día anterior: grabado el martes a las 02:49, "mañana" es el martes, no el miércoles.
+     */
+    private fun referenceDay(recordedAt: Long): LocalDate {
+        val t = java.time.Instant.ofEpochMilli(recordedAt).atZone(java.time.ZoneId.systemDefault())
+        return if (t.hour < 5) t.toLocalDate().minusDays(1) else t.toLocalDate()
+    }
+
     /** null si el modelo no devolvió un JSON válido (entonces se usa el camino de texto libre). */
     fun extract(ctx: Context, text: String, language: String, recordedAt: Long = System.currentTimeMillis()): Notes? {
         val raw = LocalAi.generate(
-            ctx, prompt(language, java.time.Instant.ofEpochMilli(recordedAt).atZone(java.time.ZoneId.systemDefault()).toLocalDate()), "Voice note transcript (may contain recognition mistakes):\n\"\"\"\n$text\n\"\"\"",
+            ctx, prompt(language, referenceDay(recordedAt)), "Voice note transcript (may contain recognition mistakes):\n\"\"\"\n$text\n\"\"\"",
             maxTokens = MAX_TOKENS, s = Sampling.NOTES, quality = true, grammar = GRAMMAR
         )
         return try { placesSaid(sameDayFix(parse(raw), text), text) } catch (e: Exception) {
@@ -97,7 +106,7 @@ Copy names, places, numbers and words exactly as said. Keep negations exactly: i
         val dedupTasks = tasks.filter { t ->
             events.none { e -> sameDay(t.due, e.start) && similar(t.title, e.title) }
         }
-        val items = strs(j.optJSONArray("items"))
+        val items = strs(j.optJSONArray("items")).map(::cleanItem).filter { it.isNotEmpty() }
         // Un punto que solo repite la lista ("Las compras incluyen A, B, C") sobra.
         val points = strs(j.optJSONArray("points")).map(::firstPerson)
             .filter { p -> items.count { p.contains(it.substringAfter(' ').ifBlank { it }, ignoreCase = true) } < 2 }
@@ -121,6 +130,13 @@ Copy names, places, numbers and words exactly as said. Keep negations exactly: i
         val head = title.substring(0, hits.min()).trimEnd(' ', ',', ':')
         return if (head.length < 4) title else "$head (ver lista)"
     }
+
+    /** "puerros: no cantidad", "manzanas (sin cantidad)", "ajo - N/A" → "puerros", "manzanas", "ajo". */
+    private val NO_QTY = Regex(
+        "\\s*[:(\\-–—,]?\\s*(no|sin) (cantidad|especificar|especificad[oa]|indicad[oa])\\)?\\.?\\s*$|\\s*[:(\\-–—]\\s*(n/?a|none|no quantity|\\?+)\\)?\\s*$",
+        RegexOption.IGNORE_CASE
+    )
+    private fun cleanItem(s: String) = s.replace(NO_QTY, "").trim().trimEnd(':', ',', '-').trim()
 
     /** El modelo rellena el lugar con "no especificado" aunque se le pida dejarlo vacío. */
     private val NO_PLACE = Regex("^(no (especificad[oa]|indicad[oa]|mencionad[oa]|se (sabe|indica|menciona|especifica))|desconocid[oa]|sin (lugar|especificar)|ninguno|n/?a|none|unknown|not specified|-+|…|\\.\\.\\.)\\.?$", RegexOption.IGNORE_CASE)

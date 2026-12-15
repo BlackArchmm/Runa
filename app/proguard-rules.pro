@@ -87,3 +87,9 @@
 -keep class com.obinot.app.ai.NativeLlama { *; }
 -keep class com.obinot.app.ai.NativeWhisper { *; }
 -keepclasseswithmembernames class * { native <methods>; }
+
+# Runa 1.0.5: sherpa-onnx (Parakeet). Su JNI lee los campos de las clases de configuración por
+# nombre (GetFieldID "decodingMethod", "encoder"...). Si R8 los renombra o quita, falla con
+# "Failed to get field ID for decodingMethod". Yoice no lo notaba porque no minifica.
+-keep class com.k2fsa.sherpa.onnx.** { *; }
+-keepclassmembers class com.k2fsa.sherpa.onnx.** { *; }

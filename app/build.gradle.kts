@@ -94,6 +94,9 @@ secrets {
 
 dependencies {
   implementation(project(":whisper"))
+  // Runa 1.0.5: voz rápida con NVIDIA Parakeet TDT v3 vía sherpa-onnx (k2-fsa). AAR oficial
+  // (github.com/k2-fsa/sherpa-onnx/releases), la misma versión que Yoice. Solo se empaqueta arm64.
+  implementation(files("libs/sherpa-onnx-1.13.5.aar"))
   implementation(libs.androidx.core.splashscreen)
   implementation(platform(libs.androidx.compose.bom))
   implementation(libs.androidx.appcompat)

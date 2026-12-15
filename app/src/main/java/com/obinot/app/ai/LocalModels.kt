@@ -119,7 +119,29 @@ object LocalModels {
         574_041_195L, "394221709cd5ad1f40c46e6031ca61bce88931e6e088c188294c6d5a55ffa7e2"
     )
 
-    val ALL = listOf(QWEN_0_8B, QWEN_2B, QWEN_4B, GEMMA4_E2B, GEMMA4_E4B, WHISPER_SMALL, WHISPER_TURBO)
+    // ---------- Voz (NVIDIA Parakeet TDT 0.6B v3, CC-BY-4.0, int8 de sherpa-onnx) — Runa 1.0.5 ----------
+    // Son 4 ficheros: el encoder es el "modelo" que se ve en la lista; decoder, joiner y tokens van
+    // como partes ocultas que se descargan, comprueban y borran con él.
+    private const val PK = "$HF/csukuangfj/sherpa-onnx-nemo-parakeet-tdt-0.6b-v3-int8/resolve/main"
+    val PARAKEET = ModelFile(
+        "parakeet-v3", ModelKind.SPEECH, "Parakeet v3 · Rápido",
+        "De NVIDIA. Mucho más rápido que Whisper y casi igual de preciso; ideal para móviles modestos. No usa \"Palabras que usas\".",
+        "parakeet-v3-encoder.int8.onnx", "$PK/encoder.int8.onnx",
+        653_312_901L, "269c3819b33395c9a85b68afa6378d76cb52ccb2f38cb9e657285c23e0a1ebe8"
+    )
+    val PARAKEET_PARTS = listOf(
+        ModelFile("parakeet-v3-decoder", ModelKind.SPEECH, "Parakeet v3 (decoder)", "", "parakeet-v3-decoder.int8.onnx",
+            "$PK/decoder.int8.onnx", 11_845_274L, "0222a86147299d4dee90edf95b6d13827edb42ad8b7c9cf0b2582f030937c0b5"),
+        ModelFile("parakeet-v3-joiner", ModelKind.SPEECH, "Parakeet v3 (joiner)", "", "parakeet-v3-joiner.int8.onnx",
+            "$PK/joiner.int8.onnx", 6_355_277L, "cbd02f3696e9944970111fb439d9c3fd365a80374565f13f2b9c7007d253fc98"),
+        ModelFile("parakeet-v3-tokens", ModelKind.SPEECH, "Parakeet v3 (tokens)", "", "parakeet-v3-tokens.txt",
+            "$PK/tokens.txt", 93_939L, "d58544679ea4bc6ac563d1f545eb7d474bd6cfa467f0a6e2c1dc1c7d37e3c35d"),
+    )
+    /** Partes ocultas de cada modelo de varios ficheros. */
+    private fun partsOf(m: ModelFile) = if (m.id == PARAKEET.id) PARAKEET_PARTS else emptyList()
+    private val HIDDEN get() = PARAKEET_PARTS
+
+    val ALL = listOf(QWEN_0_8B, QWEN_2B, QWEN_4B, GEMMA4_E2B, GEMMA4_E4B, WHISPER_SMALL, WHISPER_TURBO, PARAKEET)
     fun byKind(kind: ModelKind) = ALL.filter { it.kind == kind }
     private fun default(kind: ModelKind) = if (kind == ModelKind.TEXT) QWEN_2B else WHISPER_SMALL
 
@@ -222,7 +244,7 @@ object LocalModels {
 
     fun diskUsed(ctx: Context): Long = dir(ctx).listFiles()?.sumOf { it.length() } ?: 0L
 
-    fun isReady(m: ModelFile) = state[m.id] == ModelState.Ready
+    fun isReady(m: ModelFile) = state[m.id] == ModelState.Ready && partsOf(m).all { state[it.id] == ModelState.Ready }
 
     /**
      * Garantiza que el estado de los modelos se ha leído del disco al menos una vez en este
@@ -231,7 +253,7 @@ object LocalModels {
      */
     @Synchronized
     fun ensureChecked(ctx: Context) {
-        if (ALL.any { state[it.id] == null }) refreshNow(ctx)
+        if ((ALL + HIDDEN).any { state[it.id] == null }) refreshNow(ctx)
     }
 
     /** Comprueba qué hay en el móvil (tamaño, y SHA-256 una vez por cambio del fichero). */
@@ -241,7 +263,7 @@ object LocalModels {
 
     @Synchronized
     fun refreshNow(ctx: Context) {
-        for (m in ALL) {
+        for (m in ALL + HIDDEN) {
             if (jobs[m.id]?.isActive == true) continue
             val f = file(ctx, m)
             state[m.id] = when {
@@ -261,10 +283,19 @@ object LocalModels {
     fun download(ctx: Context, m: ModelFile) {
         val app = ctx.applicationContext
         if (jobs[m.id]?.isActive == true || isReady(m)) return
+        val mainReady = state[m.id] == ModelState.Ready
         state[m.id] = ModelState.Downloading(part(app, m).length(), m.bytes)
         jobs[m.id] = scope.launch {
             state[m.id] = try {
-                fetch(app, m)
+                // Primero las partes pequeñas (si faltan); si alguna falla, se informa en el modelo.
+                var partFail: ModelState? = null
+                for (p in partsOf(m)) {
+                    if (state[p.id] == ModelState.Ready) continue
+                    state[m.id] = ModelState.Downloading(0, m.bytes)
+                    val r = fetch(app, p); state[p.id] = r
+                    if (r != ModelState.Ready) { partFail = r; break }
+                }
+                partFail ?: if (mainReady) ModelState.Ready else fetch(app, m)
             } catch (e: CancellationException) {
                 ModelState.Failed("Cancelado. Pulsa Descargar para continuar.")
             } catch (e: Exception) {
@@ -294,6 +325,11 @@ object LocalModels {
     }
 
     fun delete(ctx: Context, m: ModelFile) {
+        partsOf(m).forEach { p ->
+            file(ctx, p).delete(); part(ctx, p).delete()
+            prefs(ctx).edit().remove("ok_" + p.id).apply()
+            state[p.id] = ModelState.Missing
+        }
         cancel(m)
         file(ctx, m).delete(); part(ctx, m).delete()
         prefs(ctx).edit().remove("ok_" + m.id).apply()
@@ -364,7 +400,7 @@ object LocalModels {
                         if (si >= 0 && !c.isNull(si)) size = c.getLong(si)
                     }
                 }
-                val m = ALL.firstOrNull { it.fileName == name } ?: ALL.firstOrNull { it.bytes == size }
+                val m = (ALL + HIDDEN).firstOrNull { it.fileName == name } ?: (ALL + HIDDEN).firstOrNull { it.bytes == size }
                 when {
                     m == null -> "\"${name ?: "Ese archivo"}\" no es ninguno de los modelos de la lista."
                     size >= 0 && size != m.bytes -> "${m.fileName} tiene un tamaño incorrecto ($size bytes, se esperaban ${m.bytes})."
