@@ -217,6 +217,27 @@ fun LocalAiSettingsContent() {
             Spacer(Modifier.height(8.dp))
         }
 
+        // ---------- Búsqueda por significado (Runa 1.0.5) ----------
+        Spacer(Modifier.height(4.dp))
+        Text("Búsqueda por significado", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
+        Text(
+            "Opcional. Con este modelo, \"Pregunta a tus notas\" encuentra notas por lo que dicen aunque uses otras palabras. Sin él, busca por palabras y fechas.",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        Spacer(Modifier.height(8.dp))
+        LocalModels.byKind(ModelKind.EMBED).forEach { m ->
+            ModelRow(
+                m = m,
+                selected = LocalModels.isReady(m),
+                onSelect = { },
+                onDownload = { startDownload(m) },
+                onCancel = { LocalModels.cancel(m) },
+                onDelete = { LocalModels.delete(context, m); com.obinot.app.ai.NoteEmbeddings.clear(context) }
+            )
+            Spacer(Modifier.height(8.dp))
+        }
+
         // ---------- Idioma de la voz (Whisper) ----------
         Spacer(Modifier.height(4.dp))
         Text("Idioma en el que hablas", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)

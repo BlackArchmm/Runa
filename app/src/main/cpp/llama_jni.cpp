@@ -87,6 +87,21 @@ void free_engine(Engine * e) {
 
 std::once_flag g_init;
 
+// Runa 1.0.5: modelo de embeddings (EmbeddingGemma) para la búsqueda por significado.
+struct Embedder {
+    llama_model   * model = nullptr;
+    llama_context * ctx   = nullptr;
+    int n_ctx  = 0;
+    int n_embd = 0;
+};
+
+void free_embedder(Embedder * e) {
+    if (!e) return;
+    if (e->ctx)   llama_free(e->ctx);
+    if (e->model) llama_model_free(e->model);
+    delete e;
+}
+
 } // namespace
 
 extern "C" {
@@ -310,6 +325,92 @@ Java_com_obinot_app_ai_NativeLlama_nativeGenerate(JNIEnv * env, jclass, jlong h,
 
     jbyteArray res = env->NewByteArray(static_cast<jsize>(out.size()));
     env->SetByteArrayRegion(res, 0, static_cast<jsize>(out.size()), reinterpret_cast<const jbyte *>(out.data()));
+    return res;
+}
+
+// ---------- Embeddings (Runa 1.0.5) ----------
+
+JNIEXPORT jlong JNICALL
+Java_com_obinot_app_ai_NativeLlama_nativeLoadEmbed(JNIEnv * env, jclass, jstring jmodel, jint n_threads) {
+    std::call_once(g_init, [] {
+        llama_log_set(log_cb, nullptr);
+        mtmd_helper_log_set(log_cb, nullptr);
+        llama_backend_init();
+    });
+    const std::string path = jstr(env, jmodel);
+    auto * e = new Embedder();
+    int64_t t0 = now_ms();
+    llama_model_params mp = llama_model_default_params();
+    mp.n_gpu_layers = 0;
+    e->model = llama_model_load_from_file(path.c_str(), mp);
+    if (!e->model) { free_embedder(e); set_error("The embedding model couldn't be loaded: " + path); return 0; }
+    llama_context_params cp = llama_context_default_params();
+    cp.n_ctx = 1024;
+    cp.n_batch = 1024;
+    cp.n_ubatch = 1024;   // con pooling, toda la entrada tiene que ir en un solo ubatch
+    cp.n_seq_max = 1;
+    cp.n_threads = n_threads;
+    cp.n_threads_batch = n_threads;
+    cp.embeddings = true;
+    cp.pooling_type = LLAMA_POOLING_TYPE_UNSPECIFIED; // el que diga el modelo (EmbeddingGemma: media)
+    e->ctx = llama_init_from_model(e->model, cp);
+    if (!e->ctx) { free_embedder(e); set_error("Not enough memory for the embedding model."); return 0; }
+    e->n_ctx = (int)llama_n_ctx(e->ctx);
+    e->n_embd = llama_model_n_embd(e->model);
+    LOGI("embedder loaded in %lld ms: n_ctx=%d n_embd=%d pooling=%d", (long long)(now_ms() - t0), e->n_ctx, e->n_embd,
+         (int)llama_pooling_type(e->ctx));
+    return reinterpret_cast<jlong>(e);
+}
+
+JNIEXPORT void JNICALL
+Java_com_obinot_app_ai_NativeLlama_nativeFreeEmbed(JNIEnv *, jclass, jlong h) {
+    free_embedder(reinterpret_cast<Embedder *>(h));
+}
+
+/** Vector normalizado (longitud 1) del texto; se recorta a lo que quepa en la ventana. */
+JNIEXPORT jfloatArray JNICALL
+Java_com_obinot_app_ai_NativeLlama_nativeEmbed(JNIEnv * env, jclass, jlong h, jbyteArray jtext) {
+    auto * e = reinterpret_cast<Embedder *>(h);
+    if (!e) { throw_rt(env, "The embedding model isn't loaded."); return nullptr; }
+    const std::string text = jbytes_utf8(env, jtext);
+    const llama_vocab * vocab = llama_model_get_vocab(e->model);
+    int n = -llama_tokenize(vocab, text.c_str(), (int32_t)text.size(), nullptr, 0, true, false);
+    if (n <= 0) n = 1;
+    std::vector<llama_token> toks(static_cast<size_t>(n));
+    n = llama_tokenize(vocab, text.c_str(), (int32_t)text.size(), toks.data(), n, true, false);
+    if (n <= 0) { throw_rt(env, "Empty text for embedding."); return nullptr; }
+    if (n > e->n_ctx) n = e->n_ctx;
+
+    auto mem = llama_get_memory(e->ctx);
+    if (mem) llama_memory_clear(mem, true);
+
+    llama_batch batch = llama_batch_init(n, 0, 1);
+    for (int i = 0; i < n; ++i) {
+        batch.token[i] = toks[i];
+        batch.pos[i] = i;
+        batch.n_seq_id[i] = 1;
+        batch.seq_id[i][0] = 0;
+        batch.logits[i] = true;
+    }
+    batch.n_tokens = n;
+    const bool enc_only = llama_model_has_encoder(e->model) && !llama_model_has_decoder(e->model);
+    int r = enc_only ? llama_encode(e->ctx, batch) : llama_decode(e->ctx, batch);
+    if (r != 0) { llama_batch_free(batch); throw_rt(env, "The embedding model failed (" + std::to_string(r) + ")."); return nullptr; }
+
+    const float * v = nullptr;
+    if (llama_pooling_type(e->ctx) != LLAMA_POOLING_TYPE_NONE) v = llama_get_embeddings_seq(e->ctx, 0);
+    if (!v) v = llama_get_embeddings_ith(e->ctx, n - 1);
+    if (!v) { llama_batch_free(batch); throw_rt(env, "No embedding returned."); return nullptr; }
+
+    std::vector<float> out(v, v + e->n_embd);
+    llama_batch_free(batch);
+    double norm = 0;
+    for (float x : out) norm += (double)x * x;
+    norm = std::sqrt(norm);
+    if (norm > 0) for (float & x : out) x = (float)(x / norm);
+
+    jfloatArray res = env->NewFloatArray(e->n_embd);
+    env->SetFloatArrayRegion(res, 0, e->n_embd, out.data());
     return res;
 }
 

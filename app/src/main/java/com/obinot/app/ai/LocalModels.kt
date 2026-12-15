@@ -24,7 +24,7 @@ import java.security.MessageDigest
 import java.util.concurrent.ConcurrentHashMap
 
 /** Qué hace un modelo: texto (llama.cpp) o voz (whisper.cpp). */
-enum class ModelKind { TEXT, SPEECH }
+enum class ModelKind { TEXT, SPEECH, EMBED }
 
 /** Un fichero de modelo: nombre oficial, de dónde sale, tamaño exacto y SHA-256. */
 data class ModelFile(
@@ -141,9 +141,22 @@ object LocalModels {
     private fun partsOf(m: ModelFile) = if (m.id == PARAKEET.id) PARAKEET_PARTS else emptyList()
     private val HIDDEN get() = PARAKEET_PARTS
 
-    val ALL = listOf(QWEN_0_8B, QWEN_2B, QWEN_4B, GEMMA4_E2B, GEMMA4_E4B, WHISPER_SMALL, WHISPER_TURBO, PARAKEET)
+    // ---------- Búsqueda por significado (EmbeddingGemma 300M de Google, GGUF Q8 de ggml-org) — Runa 1.0.5 ----------
+    val EMBED_GEMMA = ModelFile(
+        "embeddinggemma-300m", ModelKind.EMBED, "EmbeddingGemma · Búsqueda por significado",
+        "Hace que \"Pregunta a tus notas\" encuentre notas por lo que dicen, aunque uses otras palabras. Ligero.",
+        "embeddinggemma-300M-Q8_0.gguf",
+        "$HF/ggml-org/embeddinggemma-300M-GGUF/resolve/main/embeddinggemma-300M-Q8_0.gguf",
+        333_590_944L, "b5ce9d77a3fc4b3b39ccb5643c36777911cc4eb46a66962eadfa3f5f60490d63"
+    )
+
+    val ALL = listOf(QWEN_0_8B, QWEN_2B, QWEN_4B, GEMMA4_E2B, GEMMA4_E4B, WHISPER_SMALL, WHISPER_TURBO, PARAKEET, EMBED_GEMMA)
     fun byKind(kind: ModelKind) = ALL.filter { it.kind == kind }
-    private fun default(kind: ModelKind) = if (kind == ModelKind.TEXT) QWEN_2B else WHISPER_SMALL
+    private fun default(kind: ModelKind) = when (kind) {
+        ModelKind.TEXT -> QWEN_2B
+        ModelKind.SPEECH -> WHISPER_SMALL
+        ModelKind.EMBED -> EMBED_GEMMA
+    }
 
     /** Scope propio: las descargas siguen aunque se salga de Ajustes. */
     val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)

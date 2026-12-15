@@ -13,6 +13,10 @@ object NativeLlama {
     @JvmStatic external fun nativeLoad(model: String, mmproj: String, nCtx: Int, nThreads: Int): Long
     @JvmStatic external fun nativeCancel(handle: Long)
     @JvmStatic external fun nativeFree(handle: Long)
+    // Runa 1.0.5: embeddings para la búsqueda por significado (EmbeddingGemma).
+    @JvmStatic external fun nativeLoadEmbed(model: String, nThreads: Int): Long
+    @JvmStatic external fun nativeEmbed(handle: Long, text: ByteArray): FloatArray
+    @JvmStatic external fun nativeFreeEmbed(handle: Long)
     @JvmStatic external fun nativeGenerate(
         handle: Long, prompt: ByteArray, rgb: ByteArray?, width: Int, height: Int, maxTokens: Int,
         temp: Float, topP: Float, topK: Int, presencePenalty: Float,

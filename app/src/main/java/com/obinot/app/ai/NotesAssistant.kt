@@ -126,13 +126,29 @@ object NotesAssistant {
 
     private fun localDate(ms: Long) = Instant.ofEpochMilli(ms).atZone(zone).toLocalDate()
 
-    private fun pick(question: String, notes: List<NoteEntity>, today: LocalDate): Pair<List<NoteEntity>, Range?> {
+    private fun pick(ctx: Context, question: String, notes: List<NoteEntity>, today: LocalDate): Pair<List<NoteEntity>, Range?> {
         val range = dateRange(question, today)
         val kws = keywords(question)
         var pool = notes.filter { it.rawText.isNotBlank() && it.rawText != com.obinot.app.utils.AudioRecorderManager.PENDING_TRANSCRIPTION &&
             it.title != "[[BINOT_SYSTEM_LABELS]]" }
         if (range != null) pool = pool.filter { localDate(it.timestamp) in range.from..range.to }
         val scored = pool.map { it to score(it, kws) }
+        // Runa 1.0.5: búsqueda por significado (si está el modelo). Se mezcla con las palabras clave:
+        // el significado encuentra lo dicho con otras palabras; las palabras exactas siguen pesando.
+        val sims = if (pool.size > 1) NoteEmbeddings.similarities(ctx, question, pool) else null
+        if (sims != null) {
+            val maxKw = scored.maxOfOrNull { it.second }?.coerceAtLeast(1) ?: 1
+            val hybrid = scored.map { (n, kw) -> n to (0.65f * (sims[n.id] ?: 0f) + 0.35f * kw / maxKw) }
+                .sortedByDescending { it.second }
+            val best = hybrid.firstOrNull()?.second ?: 0f
+            // Las que se acercan a la mejor; si ninguna se parece (pregunta muy general), las recientes.
+            // "¿Qué tengo pendiente?" es general: no se recorta por parecido, solo se ordena.
+            val broad = norm(question).split(Regex("[^a-z0-9ñ]+")).any { it in INTENT_WORDS }
+            val good = if (broad) hybrid.map { it.first }
+                else hybrid.filter { it.second >= best - 0.12f && it.second > 0.25f }.map { it.first }
+            android.util.Log.i("OL-notes", "significado: mejor=%.2f, %d notas cercanas".format(best, good.size))
+            if (good.isNotEmpty()) return good.take(MAX_NOTES) to range
+        }
         val chosen = when {
             // Hay palabras que buscar y alguna nota las tiene: las más relevantes.
             kws.isNotEmpty() && scored.any { it.second > 0 } ->
@@ -150,7 +166,7 @@ object NotesAssistant {
     fun answer(ctx: Context, question: String, allNotes: List<NoteEntity>, history: List<Turn>, language: String): Answer {
         LocalAi.cancelRequested = false
         val today = LocalDate.now(zone)
-        val (chosen, range) = pick(question, allNotes, today)
+        val (chosen, range) = pick(ctx, question, allNotes, today)
         if (chosen.isEmpty()) {
             return Answer(
                 if (range != null) "No tengo ninguna nota de ${range.label}." else "Todavía no tienes notas con texto.",

@@ -267,6 +267,34 @@ object LocalAi {
         } finally { busyHandle = 0L to ""; touch() }
     }
 
+    // ---------- Embeddings (Runa 1.0.5) ----------
+    /**
+     * Vectores normalizados de [texts] con EmbeddingGemma. Se carga, se usa y se libera en la misma
+     * llamada: pesa poco (≈ 330 MB) y así no compite por la RAM con el modelo de texto.
+     */
+    fun embed(ctx: Context, texts: List<String>): List<FloatArray> = synchronized(lock) {
+        LocalModels.ensureChecked(ctx)
+        engineProblem?.let { throw AiException(it) }
+        val m = LocalModels.EMBED_GEMMA
+        if (!LocalModels.isReady(m)) throw AiException("El modelo de búsqueda no está descargado.")
+        val t0 = SystemClock.elapsedRealtime()
+        val h = NativeLlama.nativeLoadEmbed(LocalModels.file(ctx, m).path, threads(ctx))
+        if (h == 0L) throw AiException(NativeLlama.nativeLastError().ifBlank { "No se pudo cargar el modelo de búsqueda." })
+        try {
+            val out = texts.map { t ->
+                if (cancelRequested) throw AiException("Cancelado.")
+                NativeLlama.nativeEmbed(h, t.toByteArray(Charsets.UTF_8))
+            }
+            Log.i(TAG, "embeddings: ${texts.size} textos en ${SystemClock.elapsedRealtime() - t0} ms")
+            out
+        } catch (e: RuntimeException) {
+            // AiException no es RuntimeException: "Cancelado" pasa sin tocar.
+            throw AiException(e.message ?: "Falló la búsqueda por significado.", e)
+        } finally {
+            NativeLlama.nativeFreeEmbed(h)
+        }
+    }
+
     // ---------- Voz ----------
     data class Segment(val startMs: Long, val endMs: Long, val text: String)
     data class Transcript(val language: String, val text: String, val segments: List<Segment> = emptyList())
@@ -411,6 +439,15 @@ object LocalAi {
                 sb.append("❌ Voz (${sm.label}): ${e.userMessage}\n")
             }
         } else sb.append("⏳ Voz: ${sm.label} no está descargado\n")
+
+        if (LocalModels.isReady(LocalModels.EMBED_GEMMA)) {
+            val t0 = SystemClock.elapsedRealtime()
+            try {
+                val v = embed(ctx, listOf("task: search result | query: comprar fruta", "title: none | text: Mañana voy a por manzanas y peras"))
+                var s = 0f; for (i in v[0].indices) s += v[0][i] * v[1][i]
+                sb.append("🔎 Búsqueda (${LocalModels.EMBED_GEMMA.label.substringBefore(" ·")}): ${SystemClock.elapsedRealtime() - t0} ms, parecido de prueba %.2f\n".format(s))
+            } catch (e: AiException) { sb.append("❌ Búsqueda: ${e.userMessage}\n") }
+        }
 
         sb.append(memLine())
         val report = sb.toString()
