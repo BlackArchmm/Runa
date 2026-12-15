@@ -940,30 +940,10 @@ fun HistoryScreen(
                                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                                 verticalItemSpacing = 8.dp
                             ) {
-                                // Runa 1.0.4: modo de las notas nuevas + "Pregunta a tus notas", siempre a mano.
+                                // "Pregunta a tus notas", siempre a mano (el modo se elige dentro de cada nota desde 1.0.5).
                                 if (!selectionMode && searchQuery.isBlank()) {
                                     item(span = StaggeredGridItemSpan.FullLine, key = "runa_tools") {
                                         Column(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp)) {
-                                            Text(
-                                                "Notas nuevas:",
-                                                style = MaterialTheme.typography.labelMedium,
-                                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                                            )
-                                            Spacer(Modifier.height(4.dp))
-                                            SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
-                                                listOf("✏️ Corregir", "📝 Resumir", "🔍 Analizar").forEachIndexed { i, label ->
-                                                    SegmentedButton(
-                                                        selected = aiTaskNow == i,
-                                                        onClick = {
-                                                            coroutineScope.launch { runaSettings.saveAiTask(i) }
-                                                        },
-                                                        shape = SegmentedButtonDefaults.itemShape(index = i, count = 3),
-                                                        icon = {},
-                                                        label = { Text(label, maxLines = 1) }
-                                                    )
-                                                }
-                                            }
-                                            Spacer(Modifier.height(8.dp))
                                             FilledTonalButton(
                                                 onClick = { showNotesChat = true },
                                                 modifier = Modifier.fillMaxWidth()

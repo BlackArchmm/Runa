@@ -209,11 +209,10 @@ class ResultViewModel(
             val currentMeta = "<!--BINOT_META:${lang}_${task}_${format}-->"
 
             if (noteToProcess.summary == null) {
-                val autoProcessEnabled = settingsRepository.autoProcessFlow.first()
+                // Runa 1.0.5: nunca se procesa solo. La nota se queda en la transcripción y el
+                // usuario elige Corregido / Resumen / Análisis dentro de la nota.
+                val autoProcessEnabled = false
                 if (!autoProcessEnabled) {
-                    // Auto-process apagado: no disparamos. Marcamos el estado
-                    // para que el chip "Analyze" aparezca en la UI.
-                    _processingFailed.value = true
                     return@launch
                 }
                 val providerForProcessing = com.obinot.app.ai.LocalAi.effectiveProvider(appContext, settingsRepository.aiProviderFlow.first())
@@ -262,6 +261,57 @@ class ResultViewModel(
             val provider = com.obinot.app.ai.LocalAi.effectiveProvider(appContext, settingsRepository.aiProviderFlow.first())
             processTextAuto(currentNote, lang, task, format, currentMeta, provider)
         }
+    }
+
+    /**
+     * Runa 1.0.5: enseña un modo (0 Corregido, 1 Resumen, 2 Análisis). Si ya se generó, sale al
+     * instante de lo guardado; si no, se genera UNA vez y se queda guardado en la nota.
+     */
+    fun showMode(task: Int) {
+        val n = _note.value ?: return
+        if (_isLoading.value) return
+        if (n.rawText.isBlank() || n.rawText == AudioRecorderManager.PENDING_TRANSCRIPTION) return
+        if (n.rawText.startsWith(AudioRecorderManager.PHONE_TRANSCRIPTION_MARKER)) return
+        if (com.obinot.app.data.AiCache.taskOf(n.summary) == task) return
+        val m = com.obinot.app.data.AiCache.read(n)
+        m["$task"]?.let { cached ->
+            val u = n.copy(summary = cached, colorSpans = null, aiResults = com.obinot.app.data.AiCache.write(m))
+            _note.value = u
+            viewModelScope.launch { noteRepository.update(u) }
+            return
+        }
+        viewModelScope.launch {
+            val lang = com.obinot.app.data.SettingsRepository.resolveAiLanguage(settingsRepository.aiLanguageFlow.first())
+            val format = settingsRepository.aiFormatFlow.first()
+            val meta = "<!--BINOT_META:${lang}_${task}_${format}-->"
+            // Resumen y Análisis salen de la misma extracción: si ya está hecha, se monta sin el modelo.
+            if (task != 0) m["s"]?.let { s ->
+                com.obinot.app.ai.StructuredNotes.fromJson(s)
+                    ?.let { com.obinot.app.ai.StructuredNotes.render(it, task, lang) }
+                    ?.let { md ->
+                        m["$task"] = "$md\n\n$meta"
+                        val u = n.copy(summary = m["$task"], colorSpans = null, aiResults = com.obinot.app.data.AiCache.write(m))
+                        _note.value = u
+                        noteRepository.update(u)
+                        return@launch
+                    }
+            }
+            val provider = com.obinot.app.ai.LocalAi.effectiveProvider(appContext, settingsRepository.aiProviderFlow.first())
+            processTextAuto(n, lang, task, format, meta, provider)
+        }
+    }
+
+    /** Runa 1.0.5: vuelve a generar el modo que se está viendo (si salió mal). */
+    fun regenerate() {
+        val n = _note.value ?: return
+        if (_isLoading.value) return
+        val task = com.obinot.app.data.AiCache.taskOf(n.summary) ?: return
+        val m = com.obinot.app.data.AiCache.read(n)
+        m.remove("$task")
+        // Resumen y Análisis comparten extracción: se rehacen juntos para que no se contradigan.
+        if (task != 0) { m.remove("1"); m.remove("2"); m.remove("s") }
+        _note.value = n.copy(aiResults = com.obinot.app.data.AiCache.write(m))
+        redoAs(task)
     }
 
     fun saveReadingFont(mode: Int) {
@@ -358,6 +408,7 @@ class ResultViewModel(
             rawText = newRawText,
             originalRawText = null,
             summary = null,
+            aiResults = null,
             timestamp = currentNote.timestamp
         )
         _note.value = updatedNote
@@ -382,6 +433,7 @@ class ResultViewModel(
         val updated = currentNote.copy(
             rawText = AudioRecorderManager.PENDING_TRANSCRIPTION,
             summary = null,
+            aiResults = null,
             timestamp = currentNote.timestamp
         )
         _note.value = updated
@@ -414,6 +466,7 @@ class ResultViewModel(
                     audioPath = newFile.absolutePath,
                     rawText = AudioRecorderManager.PENDING_TRANSCRIPTION,
                     summary = null,
+                    aiResults = null,
                     timestamp = System.currentTimeMillis()
                 )
                 _note.value = updated
@@ -488,7 +541,7 @@ class ResultViewModel(
         val trimmed = newCleanSummary.trimEnd()
         val newSummary = if (metaTag != null) "$trimmed\n\n$metaTag" else trimmed
 
-        val updated = currentNote.copy(summary = newSummary)
+        val updated = com.obinot.app.data.AiCache.sync(currentNote.copy(summary = newSummary))
         _note.value = updated
         viewModelScope.launch { noteRepository.update(updated) }
     }
@@ -520,7 +573,7 @@ class ResultViewModel(
         val newClean = lines.joinToString("\n")
         val newSummary = if (metaTag != null) "$newClean\n\n$metaTag" else newClean
 
-        val updated = currentNote.copy(summary = newSummary)
+        val updated = com.obinot.app.data.AiCache.sync(currentNote.copy(summary = newSummary))
         _note.value = updated
         viewModelScope.launch { noteRepository.update(updated) }
     }
@@ -1016,8 +1069,9 @@ class ResultViewModel(
 
         val aiTitle = if (provider == com.obinot.app.ai.LocalAi.PROVIDER_LOCAL) {
             // Si después se va a Resumir/Analizar solo, el título se hace con ese mismo modelo (ya cargado).
-            val nextIsQuality = settingsRepository.autoProcessFlow.first() && settingsRepository.aiTaskFlow.first() != 0
-            com.obinot.app.ai.LocalNotes.title(appContext, transcript, quality = nextIsQuality)
+            val nextIsQuality = false // Runa 1.0.5: ya no se procesa solo tras el título
+            com.obinot.app.ai.LocalNotes.title(appContext, transcript, quality = nextIsQuality, language =
+                com.obinot.app.data.SettingsRepository.resolveAiLanguage(settingsRepository.aiLanguageFlow.first()))
         }
         else router.generateTextWithFallback(
             capability = ProviderCapability.TITLE,
@@ -1123,6 +1177,7 @@ class ResultViewModel(
 
                 val userContent = "Process this text strictly into $language:\n\n${currentNote.rawText}"
 
+                var structuredJson: String? = null
                 val taskType = if (currentNote.rawText.length > 600) MixTask.LONG_TEXT else MixTask.SHORT_TEXT
                 val preferred = pickPreferredProvider(provider, taskType)
 
@@ -1136,7 +1191,8 @@ class ResultViewModel(
                     }
                     com.obinot.app.ai.LocalAi.statusListener = onStatus
                     try {
-                        com.obinot.app.ai.LocalNotes.process(appContext, currentNote.rawText, language, task, format, onStatus, currentNote.timestamp)
+                        com.obinot.app.ai.LocalNotes.process(appContext, currentNote.rawText, language, task, format, onStatus, currentNote.timestamp,
+                            onStructured = { structuredJson = com.obinot.app.ai.StructuredNotes.toJson(it) })
                             .ifBlank { null }
                     } finally {
                         com.obinot.app.ai.LocalAi.statusListener = null
@@ -1156,7 +1212,12 @@ class ResultViewModel(
                         val (colorlessText, colorJson) = com.obinot.app.utils.ColorSpans.extract(cleanedText)
                         val finalOutput = colorlessText + "\n\n" + metaTag
 
-                        val updatedNote = currentNote.copy(summary = finalOutput, colorSpans = colorJson)
+                        // Runa 1.0.5: se guarda en su hueco (y la extracción, si la hubo) para no repetirlo.
+                        val base = (_note.value?.takeIf { it.id == currentNote.id } ?: currentNote)
+                            .copy(summary = finalOutput, colorSpans = colorJson)
+                        val cache = com.obinot.app.data.AiCache.read(base)
+                        structuredJson?.let { cache["s"] = it }
+                        val updatedNote = com.obinot.app.data.AiCache.sync(base.copy(aiResults = com.obinot.app.data.AiCache.write(cache)))
                         _note.value = updatedNote
                         noteRepository.update(updatedNote)
                     } else {

@@ -836,32 +836,6 @@ private fun ColumnScope.TaskFormatPage(
     Spacer(modifier = Modifier.height(28.dp))
 
     Text(
-        text = stringResource(R.string.onboarding_task_label),
-        style = MaterialTheme.typography.labelLarge,
-        fontWeight = FontWeight.SemiBold,
-        modifier = Modifier.align(Alignment.Start).padding(bottom = 8.dp)
-    )
-    SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
-        SegmentedButton(
-            shape = SegmentedButtonDefaults.itemShape(index = 0, count = 3),
-            onClick = { onTaskChange(0) },
-            selected = aiTask == 0
-        ) { Text(stringResource(R.string.onboarding_task_tidy), fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis) }
-        SegmentedButton(
-            shape = SegmentedButtonDefaults.itemShape(index = 1, count = 3),
-            onClick = { onTaskChange(1) },
-            selected = aiTask == 1
-        ) { Text(stringResource(R.string.onboarding_task_summary), fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis) }
-        SegmentedButton(
-            shape = SegmentedButtonDefaults.itemShape(index = 2, count = 3),
-            onClick = { onTaskChange(2) },
-            selected = aiTask == 2
-        ) { Text(stringResource(R.string.onboarding_task_analyze), fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis) }
-    }
-
-    Spacer(modifier = Modifier.height(24.dp))
-
-    Text(
         text = stringResource(R.string.onboarding_format_label),
         style = MaterialTheme.typography.labelLarge,
         fontWeight = FontWeight.SemiBold,

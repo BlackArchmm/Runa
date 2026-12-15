@@ -431,7 +431,7 @@
     <string name="settings_auto_process_desc">Al abrir una nota, ordenarla o resumirla con IA automáticamente. Apagado: solo se transcribe y aparece el botón Analizar (más rápido en móviles lentos).</string>
 
     <string name="settings_section_recording">Grabación</string>
-    <string name="settings_recording_subtitle">Modo de grabación, compresión, transcripción</string>
+    <string name="settings_recording_subtitle">Grabación en segundo plano, explorador de audio</string>
     <string name="settings_fast">Rápido</string>
     <string name="settings_accurate">Preciso</string>
     <string name="settings_live_transcript">Texto en vivo</string>

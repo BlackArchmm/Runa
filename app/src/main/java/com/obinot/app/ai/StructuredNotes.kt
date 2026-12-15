@@ -57,16 +57,18 @@ object StructuredNotes {
         val f = DateTimeFormatter.ofPattern("EEEE yyyy-MM-dd", Locale.ENGLISH)
         val day = today.format(f)
         val tomorrow = today.plusDays(1).format(f)
+        // Días de la semana ya resueltos: "el lunes" = el próximo lunes después del día de grabación.
+        val week = (2L..7L).joinToString(", ") { today.plusDays(it).format(f) }
         return """You turn a voice note into short notes for the person who recorded it.
-(For resolving dates only: the note was recorded on $day; "today"/"tonight" = $day, "tomorrow" = $tomorrow. If the note says only a time, e.g. "at 10 at night", the date is $day.)
+(For resolving dates only: the note was recorded on $day; "today"/"tonight" = $day, "tomorrow" = $tomorrow. If the note says only a time, e.g. "at 10 at night", the date is $day. A weekday name means the next one after the recording day: $week. Each thing keeps its own day: do not move one plan to another plan's day. Plans told in a row ("then", "after that") with no new day are on the SAME day as the plan before them; "all in one day" means they all share that day.)
 Reply with only one JSON object with these keys in this order. Leave a field empty ("" or []) when the note doesn't say it; never guess.
 - "important": ONE sentence with the most useful thing to remember, preferring something the person has to DO (a purchase, a task, an appointment) over a comment.
 - "summary": 1-2 sentences with what the note is about.
 - "points": up to 5 other key points, one short sentence each. Do not repeat "important", the items or the tasks.
-- "items": if the note lists things (to buy, bring, pack...), one entry per thing, starting with its quantity written in digits when the note gives one. Otherwise [].
-- "tasks": things the person says they have to do, as {"title": ..., "due": "yyyy-MM-dd" or ""}; the due date only if the note gives one (resolve "tomorrow" with today's date). If a task is buying the listed items, don't repeat the whole list in it: just refer to the list.
-- "events": appointments or plans with a date, as {"title", "start": "yyyy-MM-ddTHH:mm" or "yyyy-MM-dd", "place"}; only when the note gives the date.
-Write every value in $language, in FIRST PERSON as the person's own notes ("Tengo que...", "Mañana voy a..."); never "the user", "the speaker" or "the person".
+- "items": if the note lists things (to buy, bring, pack...), one entry per thing, starting with its quantity written in digits when the note gives an exact one. Keep the unit or container the quantity counts (boxes, kilos, bags, bottles...): if it counts containers, write the containers, never that number of single things. A vague amount ("some", "a few", "half") gets no number. Otherwise [].
+- "tasks": EVERY separate thing the person says they have to do, one per task and in the order said, also the ones for later days, as {"title": ..., "due": "yyyy-MM-ddTHH:mm" when a time is said, "yyyy-MM-dd" with only a day, or ""}; the due date only if the note gives one. If a task is buying the listed items, don't repeat the whole list in it: just refer to the list.
+- "events": appointments or planned outings with a date, as {"title", "start": "yyyy-MM-ddTHH:mm" or "yyyy-MM-dd", "place"}; only when the note gives the date. A time to wake up or get up is not an event. Don't repeat an event as a task.
+Write every value in $language, in FIRST PERSON as the person's own notes ("Tengo que...", "Mañana voy a..."), with first-person possessives for their own family and things; never "the user", "the speaker", "the person", or third-person verbs and possessives about them.
 Copy names, places, numbers and words exactly as said. Keep negations exactly: if something was NOT the case, say it was NOT. Use only what the note says: no advice, no opinions, no context that was not said."""
     }
 
@@ -76,7 +78,7 @@ Copy names, places, numbers and words exactly as said. Keep negations exactly: i
             ctx, prompt(language, java.time.Instant.ofEpochMilli(recordedAt).atZone(java.time.ZoneId.systemDefault()).toLocalDate()), "Voice note transcript (may contain recognition mistakes):\n\"\"\"\n$text\n\"\"\"",
             maxTokens = MAX_TOKENS, s = Sampling.NOTES, quality = true, grammar = GRAMMAR
         )
-        return try { parse(raw) } catch (e: Exception) {
+        return try { placesSaid(sameDayFix(parse(raw), text), text) } catch (e: Exception) {
             Log.w(TAG, "JSON no válido (${e.message}): ${raw.take(200)}"); null
         }
     }
@@ -88,17 +90,93 @@ Copy names, places, numbers and words exactly as said. Keep negations exactly: i
             a.optJSONObject(i)?.let { Task(it.optString("title").trim(), it.optString("due").trim()) } } }
             ?.filter { it.title.isNotEmpty() } ?: emptyList()
         val events = j.optJSONArray("events")?.let { a -> (0 until a.length()).mapNotNull { i ->
-            a.optJSONObject(i)?.let { Event(it.optString("title").trim(), it.optString("start").trim(), it.optString("place").trim()) } } }
+            a.optJSONObject(i)?.let { Event(it.optString("title").trim(), it.optString("start").trim(), cleanPlace(it.optString("place"))) } } }
             ?.filter { it.title.isNotEmpty() && it.start.isNotEmpty() } ?: emptyList()
+        // Una salida que ya está en Citas no se repite como tarea: mismo día y casi las mismas palabras
+        // ("Ir a ver a X" / "Ver a X").
+        val dedupTasks = tasks.filter { t ->
+            events.none { e -> sameDay(t.due, e.start) && similar(t.title, e.title) }
+        }
+        val items = strs(j.optJSONArray("items"))
+        // Un punto que solo repite la lista ("Las compras incluyen A, B, C") sobra.
         val points = strs(j.optJSONArray("points")).map(::firstPerson)
+            .filter { p -> items.count { p.contains(it.substringAfter(' ').ifBlank { it }, ignoreCase = true) } < 2 }
+            // Ni un punto que repite una tarea o una cita ("El gimnasio es a las 4" con "Ir al gimnasio — 16:00").
+            .filter { p -> dedupTasks.none { similar(p, it.title) } && events.none { similar(p, it.title) } }
         var important = firstPerson(j.optString("important").trim())
         // Si el modelo deja "important" vacío: lo más útil suele ser la primera cita o tarea.
-        if (important.isEmpty()) important = events.firstOrNull()?.title ?: tasks.firstOrNull()?.title ?: ""
+        if (important.isEmpty()) important = events.firstOrNull()?.title ?: dedupTasks.firstOrNull()?.title ?: ""
         return Notes(
             important, firstPerson(j.optString("summary").trim()), points,
-            strs(j.optJSONArray("items")), tasks, events
+            items, dedupTasks.map { it.copy(title = shortenList(firstPerson(it.title), items)) },
+            events.map { it.copy(title = firstPerson(it.title)) }
         )
     }
+
+    /** "Ir al mercado a comprar peras, manzanas, ajo…" → "Ir al mercado a comprar (ver lista)" si repite 3+ cosas de la lista. */
+    private fun shortenList(title: String, items: List<String>): String {
+        val names = items.map { it.substringAfter(' ').takeIf { n -> it.first().isDigit() } ?: it }
+        val hits = names.mapNotNull { n -> title.indexOf(n, ignoreCase = true).takeIf { it >= 0 } }
+        if (hits.size < 3) return title
+        val head = title.substring(0, hits.min()).trimEnd(' ', ',', ':')
+        return if (head.length < 4) title else "$head (ver lista)"
+    }
+
+    /** El modelo rellena el lugar con "no especificado" aunque se le pida dejarlo vacío. */
+    private val NO_PLACE = Regex("^(no (especificad[oa]|indicad[oa]|mencionad[oa]|se (sabe|indica|menciona|especifica))|desconocid[oa]|sin (lugar|especificar)|ninguno|n/?a|none|unknown|not specified|-+|…|\\.\\.\\.)\\.?$", RegexOption.IGNORE_CASE)
+    private fun cleanPlace(s: String) = s.trim().let { if (NO_PLACE.matches(it)) "" else it }
+
+    private val FILLER = setOf("ir", "a", "al", "la", "el", "los", "las", "de", "del", "con", "y", "en", "un", "una", "mi", "su")
+    private fun words(s: String) = s.lowercase().split(Regex("[^\\p{L}\\p{N}]+")).filter { it.length > 1 && it !in FILLER }.toSet()
+    private fun similar(a: String, b: String): Boolean {
+        val x = words(a); val y = words(b)
+        if (x.isEmpty() || y.isEmpty()) return false
+        val common = x.intersect(y).size
+        return common > 0 && common * 2 >= minOf(x.size, y.size)
+    }
+    private fun sameDay(due: String, start: String) = due.isEmpty() || due.take(10) == start.take(10)
+
+    /**
+     * "…y todo eso en un día / dentro de un día / el mismo día": todos los planes van el mismo día
+     * (el primero que salga). El modelo lo lee como "un día después" y manda el último plan al día siguiente.
+     */
+    private val ALL_ONE_DAY = Regex(
+        "\\btodo (eso|esto|ello)?\\s*(en|dentro de|durante) (un|el mismo) (solo )?d[ií]a\\b|\\b(todo )?el mismo d[ií]a\\b|\\ball (of it|that)? ?(in|on) (one|the same) day\\b",
+        RegexOption.IGNORE_CASE
+    )
+    private fun sameDayFix(n: Notes, text: String): Notes {
+        if (!ALL_ONE_DAY.containsMatchIn(text)) return n
+        val day = (n.tasks.map { it.due } + n.events.map { it.start })
+            .filter { it.length >= 10 }.minOrNull()?.take(10) ?: return n
+        fun move(d: String) = if (d.length >= 10) day + d.drop(10) else d
+        return n.copy(
+            tasks = n.tasks.map { it.copy(due = move(it.due)) },
+            events = n.events.map { it.copy(start = move(it.start)) }
+        )
+    }
+
+    /** Un lugar con alguna palabra que no se dijo ("casa de la novia" sin decir "casa") se lo inventa el modelo: fuera. */
+    private fun placesSaid(n: Notes, text: String): Notes {
+        val said = words(text)
+        return n.copy(events = n.events.map { e ->
+            val w = words(e.place).filter { it.length > 3 }
+            if (e.place.isNotEmpty() && w.any { it !in said }) e.copy(place = "") else e
+        })
+    }
+
+    // ---------- Guardar / recuperar la extracción (Runa 1.0.5) ----------
+    fun toJson(n: Notes): String = JSONObject().apply {
+        put("important", n.important); put("summary", n.summary)
+        put("points", JSONArray(n.points)); put("items", JSONArray(n.items))
+        put("tasks", JSONArray(n.tasks.map { JSONObject().put("title", it.title).put("due", it.due) }))
+        put("events", JSONArray(n.events.map { JSONObject().put("title", it.title).put("start", it.start).put("place", it.place) }))
+    }.toString()
+
+    fun fromJson(s: String): Notes? = try { parse(s) } catch (_: Exception) { null }
+
+    /** 1 = Resumen, 2 = Análisis. */
+    fun render(n: Notes, task: Int, language: String): String? =
+        if (task == 1) renderSummary(n, language) else renderAnalysis(n, language)
 
     /**
      * Quita arranques en tercera persona que el modelo pone aunque se le pida lo contrario:
@@ -110,10 +188,26 @@ Copy names, places, numbers and words exactly as said. Keep negations exactly: i
             "|(?:el hablante|el usuario|the speaker|the user)(?: (?:$VERBS))?(?: que| that)?)[\\s,:]*",
         RegexOption.IGNORE_CASE
     )
+    // El modelo pequeño escribe "Tiene que…", "Irá…", "su novia" aunque se le pida primera persona.
+    // Solo se cambian arranques de frase (que siempre son la persona que graba) y "su" ante familia/pareja.
+    private val VERB_START = listOf(
+        "Tiene" to "Tengo", "Tendrá" to "Tendré", "Va a" to "Voy a", "Irá" to "Iré", "Debe" to "Debo",
+        "Necesita" to "Necesito", "Quiere" to "Quiero", "Planea" to "Planeo", "Hará" to "Haré",
+        "Piensa" to "Pienso"
+    )
+    private val SENT_START = Regex("(^|[.!?]\\s+)(${VERB_START.joinToString("|") { Regex.escape(it.first) }})\\b")
+    private val FAMILY = Regex(
+        "\\b([Ss]u)(s?) (novia|novio|pareja|mujer|marido|madre|padre|mam[aá]|pap[aá]|hermana|hermano|hija|hijo|abuela|abuelo|t[ií]a|t[ií]o|prima|primo|familia|suegra|suegro|jefe|jefa)\\b"
+    )
     private fun firstPerson(s: String): String {
-        val t = s.replace(THIRD_PERSON, "").trim()
-        if (t.isEmpty() || t == s) return s
-        return t.replaceFirstChar { it.uppercase() }
+        val t0 = s.replace(THIRD_PERSON, "").trim()
+        var t = if (t0.isEmpty()) s else t0.replaceFirstChar { it.uppercase() }
+        t = SENT_START.replace(t) { m ->
+            val to = VERB_START.first { it.first == m.groupValues[2] }.second
+            m.groupValues[1] + to
+        }
+        t = FAMILY.replace(t) { m -> (if (m.groupValues[1] == "Su") "Mi" else "mi") + m.groupValues[2] + " " + m.groupValues[3] }
+        return t
     }
 
     // ---------- Markdown ----------

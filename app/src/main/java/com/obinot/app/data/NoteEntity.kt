@@ -42,5 +42,8 @@ data class NoteEntity(
     val chatHistory: String? = null,
     // Colores de texto por rol Material: JSON [{"text":"...","role":"primary"}]. Ver utils/ColorSpans.
     // El summary se guarda limpio (sin etiquetas); va en .binot y en el backup.
-    val colorSpans: String? = null
+    val colorSpans: String? = null,
+    // Runa 1.0.5: resultados de IA guardados por modo, para no volver a generarlos.
+    // JSON {"0": corregido, "1": resumen, "2": análisis, "s": extracción estructurada}. Ver data/AiCache.
+    val aiResults: String? = null
 )

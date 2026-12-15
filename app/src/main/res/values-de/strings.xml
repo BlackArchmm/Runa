@@ -431,7 +431,7 @@
     <string name="settings_auto_process_desc">Beim Öffnen einer Notiz automatisch mit KI ordnen oder zusammenfassen. Aus: nur transkribieren, die Schaltfläche Analysieren erscheint (schneller auf langsamen Handys).</string>
 
     <string name="settings_section_recording">Aufnahme</string>
-    <string name="settings_recording_subtitle">Aufnahmemodus, Kompression, Transkription</string>
+    <string name="settings_recording_subtitle">Aufnahme im Hintergrund, Audio-Browser</string>
     <string name="settings_fast">Schnell</string>
     <string name="settings_accurate">Genau</string>
     <string name="settings_live_transcript">Live-Text</string>

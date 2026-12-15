@@ -431,7 +431,7 @@
     <string name="settings_auto_process_desc">When you open a note, tidy/summarize it with AI automatically. Off: it is only transcribed and the Analyze button appears (faster on slow phones).</string>
 
     <string name="settings_section_recording">Recording</string>
-    <string name="settings_recording_subtitle">Recording mode, compression, transcription</string>
+    <string name="settings_recording_subtitle">Background recording, audio browser</string>
     <string name="settings_fast">Fast</string>
     <string name="settings_accurate">Accurate</string>
     <string name="settings_live_transcript">Live Text</string>

@@ -36,6 +36,8 @@ data class ModelFile(
     val url: String,
     val bytes: Long,
     val sha256: String,
+    /** Runa 1.0.5: calidad relativa (para elegir "el mejor descargado"); no se puede usar el tamaño: Gemma 4 pesa más por sus embeddings. */
+    val rank: Int = 0,
 )
 
 sealed class ModelState {
@@ -67,21 +69,38 @@ object LocalModels {
         "Rápido y pequeño. Para móviles con poca RAM; calidad justa en español.",
         "Qwen3.5-0.8B-Q4_K_M.gguf",
         "$HF/unsloth/Qwen3.5-0.8B-GGUF/resolve/main/Qwen3.5-0.8B-Q4_K_M.gguf",
-        532_517_120L, "bd258782e35f7f458f8aced1adc053e6e92e89bc735ba3be89d38a06121dc517"
+        532_517_120L, "bd258782e35f7f458f8aced1adc053e6e92e89bc735ba3be89d38a06121dc517", rank = 1
     )
     val QWEN_2B = ModelFile(
         "qwen3.5-2b", ModelKind.TEXT, "Qwen3.5 2B · Recomendado",
         "Equilibrio entre calidad y velocidad para ordenar y resumir notas.",
         "Qwen3.5-2B-Q4_K_M.gguf",
         "$HF/unsloth/Qwen3.5-2B-GGUF/resolve/main/Qwen3.5-2B-Q4_K_M.gguf",
-        1_280_835_840L, "aaf42c8b7c3cab2bf3d69c355048d4a0ee9973d48f16c731c0520ee914699223"
+        1_280_835_840L, "aaf42c8b7c3cab2bf3d69c355048d4a0ee9973d48f16c731c0520ee914699223", rank = 2
     )
     val QWEN_4B = ModelFile(
         "qwen3.5-4b", ModelKind.TEXT, "Qwen3.5 4B · Calidad",
         "Mejores resúmenes y análisis. Más lento; pide 8 GB de RAM o más.",
         "Qwen3.5-4B-Q4_K_M.gguf",
         "$HF/unsloth/Qwen3.5-4B-GGUF/resolve/main/Qwen3.5-4B-Q4_K_M.gguf",
-        2_740_937_888L, "00fe7986ff5f6b463e62455821146049db6f9313603938a70800d1fb69ef11a4"
+        2_740_937_888L, "00fe7986ff5f6b463e62455821146049db6f9313603938a70800d1fb69ef11a4", rank = 4
+    )
+
+    // ---------- Texto (Gemma 4 de Google, Apache-2.0, GGUF Q4_K_M de Unsloth) — Runa 1.0.5 ----------
+    // Plantilla de chat propia (<|turn>…<turn|>): ver LocalAi.chatPrompt.
+    val GEMMA4_E2B = ModelFile(
+        "gemma4-e2b", ModelKind.TEXT, "Gemma 4 E2B · Equilibrado",
+        "De Google. Muy bueno en español para su tamaño. Pide 6 GB de RAM o más.",
+        "gemma-4-E2B-it-Q4_K_M.gguf",
+        "$HF/unsloth/gemma-4-E2B-it-GGUF/resolve/main/gemma-4-E2B-it-Q4_K_M.gguf",
+        3_106_738_272L, "740185b21d22ceb83a11c3aa62ad5842ef32c70f6096d756bbee85a1e4ec34b8", rank = 3
+    )
+    val GEMMA4_E4B = ModelFile(
+        "gemma4-e4b", ModelKind.TEXT, "Gemma 4 E4B · Máxima calidad",
+        "De Google. El mejor para resumir y analizar. Para móviles potentes: 12 GB de RAM o más.",
+        "gemma-4-E4B-it-Q4_K_M.gguf",
+        "$HF/unsloth/gemma-4-E4B-it-GGUF/resolve/main/gemma-4-E4B-it-Q4_K_M.gguf",
+        4_977_171_584L, "85a896a047553e842f25297ee5b031d64ff30147d9c4af17b1e4b394cd1fab87", rank = 5
     )
 
     // ---------- Voz (Whisper de OpenAI, MIT, formato ggml de whisper.cpp) ----------
@@ -100,7 +119,7 @@ object LocalModels {
         574_041_195L, "394221709cd5ad1f40c46e6031ca61bce88931e6e088c188294c6d5a55ffa7e2"
     )
 
-    val ALL = listOf(QWEN_0_8B, QWEN_2B, QWEN_4B, WHISPER_SMALL, WHISPER_TURBO)
+    val ALL = listOf(QWEN_0_8B, QWEN_2B, QWEN_4B, GEMMA4_E2B, GEMMA4_E4B, WHISPER_SMALL, WHISPER_TURBO)
     fun byKind(kind: ModelKind) = ALL.filter { it.kind == kind }
     private fun default(kind: ModelKind) = if (kind == ModelKind.TEXT) QWEN_2B else WHISPER_SMALL
 
@@ -158,8 +177,8 @@ object LocalModels {
     fun textModelFor(ctx: Context, quality: Boolean): ModelFile {
         val sel = selected(ctx, ModelKind.TEXT)
         if (!quality || !autoByTask(ctx)) return sel
-        val biggest = byKind(ModelKind.TEXT).filter { isReady(it) }.maxByOrNull { it.bytes } ?: return sel
-        return if (biggest.bytes > sel.bytes) biggest else sel
+        val best = byKind(ModelKind.TEXT).filter { isReady(it) }.maxByOrNull { it.rank } ?: return sel
+        return if (best.rank > sel.rank) best else sel
     }
 
     /** Notas cortas: con Resumir/Analizar, solo ordenar por debajo de N palabras (evita inventar). */
@@ -168,6 +187,18 @@ object LocalModels {
     fun setShortNotesTidyOnly(ctx: Context, v: Boolean) { prefs(ctx).edit().putBoolean("short_tidy_only", v).apply() }
     fun shortNoteWords(ctx: Context) = prefs(ctx).getInt("short_words", 60)
     fun setShortNoteWords(ctx: Context, v: Int) { prefs(ctx).edit().putInt("short_words", v).apply() }
+    /** Runa 1.0.5: palabras que el usuario usa y Whisper oye mal (firmware, nombres, marcas). */
+    fun vocabulary(ctx: Context): String = prefs(ctx).getString("vocabulary", "")!!.trim()
+    fun setVocabulary(ctx: Context, v: String) { prefs(ctx).edit().putString("vocabulary", v).apply() }
+    private fun vocabList(ctx: Context) =
+        vocabulary(ctx).split(',', ';', '\n').map { it.trim() }.filter { it.isNotEmpty() }.distinct()
+    /** Pista para Whisper: la lista como texto previo (corta: si es larga, Whisper puede repetirla). */
+    fun whisperPrompt(ctx: Context): String = vocabList(ctx).joinToString(", ").take(200).let { if (it.isEmpty()) "" else "$it." }
+    /** Línea para el modelo de texto al corregir. */
+    fun vocabularyHint(ctx: Context): String = vocabList(ctx).joinToString(", ").let {
+        if (it.isEmpty()) "" else "Words this person often says (if the transcript has a misheard version of one, write the correct one): $it."
+    }
+
     fun shortNoteNotice(ctx: Context) = prefs(ctx).getBoolean("short_notice", true)
     fun setShortNoteNotice(ctx: Context, v: Boolean) { prefs(ctx).edit().putBoolean("short_notice", v).apply() }
 

@@ -271,7 +271,8 @@ class RecordViewModel(
                 val userPrompt = "Text:\n${text.take(500)}"
 
                 val aiTitle = if (provider == com.obinot.app.ai.LocalAi.PROVIDER_LOCAL)
-                    com.obinot.app.ai.LocalNotes.title(appContext, text)
+                    com.obinot.app.ai.LocalNotes.title(appContext, text, language =
+                        SettingsRepository.resolveAiLanguage(settingsRepository.aiLanguageFlow.first()))
                 else router.generateTextWithFallback(
                     capability = ProviderCapability.TITLE,
                     apiKeys = apiKeys,

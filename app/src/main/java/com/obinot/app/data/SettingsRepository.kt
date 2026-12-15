@@ -160,14 +160,17 @@ class SettingsRepository(private val context: Context) {
 
     val userNameFlow: Flow<String> = context.dataStore.data.map { it[USER_NAME_KEY] ?: "" }
     val themeModeFlow: Flow<Int> = context.dataStore.data.map { it[THEME_MODE_KEY] ?: 0 }
-    val recordModeFlow: Flow<Int> = context.dataStore.data.map { it[RECORD_MODE_KEY] ?: 1 } // Runa: Preciso (Whisper local) por defecto
+    // Runa 1.0.5: solo modo Preciso (audio guardado + transcripción local). El "Rápido" usaba el reconocedor
+    // del teléfono (a menudo Google, con internet) y se ha quitado.
+    val recordModeFlow: Flow<Int> = context.dataStore.data.map { 1 }
     // 0 = Gemini, 1 = Groq, 2 = Dynamic. Migración: el viejo 2 (NVIDIA) y el
     // viejo 3 (Dynamic) pasan a 2.
     val aiProviderFlow: Flow<Int> = context.dataStore.data.map {
         when (val p = it[AI_PROVIDER_KEY] ?: 0) { 2, 3 -> 2; else -> p.coerceIn(0, 2) }
     }
     val backgroundRecordingFlow: Flow<Boolean> = context.dataStore.data.map { it[BACKGROUND_RECORDING_KEY] ?: false }
-    val liveTranscriptFlow: Flow<Boolean> = context.dataStore.data.map { it[LIVE_TRANSCRIPT_KEY] ?: false }
+    // Runa 1.0.5: el "texto en vivo" también usaba el reconocedor del teléfono: desactivado.
+    val liveTranscriptFlow: Flow<Boolean> = context.dataStore.data.map { false }
 
     val aiLanguageFlow: Flow<String> = context.dataStore.data.map { it[AI_LANGUAGE_KEY] ?: AI_LANGUAGE_SYSTEM }
     val aiTaskFlow: Flow<Int> = context.dataStore.data.map { it[AI_TASK_KEY] ?: 0 }

@@ -1496,40 +1496,7 @@ fun SettingsScreen(
             subtitle = stringResource(R.string.settings_ia_subtitle)
         ) {
             Column {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp)
-                ) {
-                    Text(
-                        stringResource(R.string.settings_processing_task),
-                        style = MaterialTheme.typography.labelLarge,
-                        fontWeight = FontWeight.SemiBold
-                    )
-                    Spacer(modifier = Modifier.width(4.dp))
-                    BouncyIconButton(
-                        onClick = { showTaskInfoDialog = true },
-                        modifier = Modifier.size(28.dp)
-                    ) {
-                        Icon(Icons.Default.Info, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(16.dp))
-                    }
-                }
-                ExpressiveToggleGroup(
-                    selectedIndex = tempAiTask,
-                    onSelect = { tempAiTask = it },
-                    labels = listOf(
-                        stringResource(R.string.onboarding_task_tidy),
-                        stringResource(R.string.onboarding_task_summary),
-                        stringResource(R.string.onboarding_task_analyze)
-                    ),
-                    icons = listOf(
-                        Icons.Default.AutoFixHigh,
-                        Icons.Default.Summarize,
-                        Icons.Default.Insights
-                    ),
-                    modifier = Modifier.fillMaxWidth()
-                )
-
-                SectionRowDivider()
+                // Runa 1.0.5: el modo (Corregir/Resumir/Analizar) se elige dentro de cada nota.
 
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
@@ -1571,15 +1538,6 @@ fun SettingsScreen(
                     onClick = { showLanguageSheet = true }
                 )
 
-                SectionRowDivider()
-
-                SettingsSwitchRow(
-                    title = stringResource(R.string.settings_auto_process),
-                    description = stringResource(R.string.settings_auto_process_desc),
-                    checked = autoProcessEnabled,
-                    onCheckedChange = { viewModel.saveAutoProcess(it) }
-                )
-
                 Spacer(modifier = Modifier.height(20.dp))
 
                 val isChanged = tempAiLanguage != aiLanguage || tempAiTask != aiTask || tempAiFormat != aiFormat
@@ -1604,47 +1562,7 @@ fun SettingsScreen(
             subtitle = stringResource(R.string.settings_recording_subtitle)
         ) {
             Column {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp)
-                ) {
-                    Text(
-                        stringResource(R.string.recording_mode_title),
-                        style = MaterialTheme.typography.labelLarge,
-                        fontWeight = FontWeight.SemiBold
-                    )
-                    Spacer(modifier = Modifier.width(4.dp))
-                    BouncyIconButton(
-                        onClick = { showInfoDialog = true },
-                        modifier = Modifier.size(28.dp)
-                    ) {
-                        Icon(Icons.Default.Info, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(16.dp))
-                    }
-                }
-                ExpressiveToggleGroup(
-                    selectedIndex = recordMode,
-                    onSelect = { newIndex ->
-                        if (recordMode != newIndex) {
-                            if (isRecording) {
-                                pendingModeSelection = newIndex
-                                showWarningDialog = true
-                            } else {
-                                viewModel.saveRecordMode(newIndex)
-                            }
-                        }
-                    },
-                    labels = listOf(
-                        stringResource(R.string.settings_fast),
-                        stringResource(R.string.settings_accurate)
-                    ),
-                    icons = listOf(
-                        Icons.Default.FlashOn,
-                        Icons.Default.GraphicEq
-                    ),
-                    modifier = Modifier.fillMaxWidth()
-                )
-
-                SectionRowDivider()
+                // Runa 1.0.5: sin "Modo de grabación": siempre Preciso (todo en el móvil).
 
                 SettingsSwitchRow(
                     title = stringResource(R.string.settings_record_background),
@@ -1660,57 +1578,8 @@ fun SettingsScreen(
 
                 SectionRowDivider()
 
-                SettingsSwitchRow(
-                    title = stringResource(R.string.settings_live_transcript),
-                    description = stringResource(R.string.settings_live_transcript_desc),
-                    checked = liveTranscriptEnabled,
-                    onCheckedChange = { viewModel.saveLiveTranscript(it) },
-                    badge = FeatureBadge.ALPHA
-                )
 
-                SectionRowDivider()
-
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Text(
-                        stringResource(R.string.settings_auto_compression),
-                        style = MaterialTheme.typography.titleMedium,
-                        color = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.weight(1f, fill = false),
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                    Spacer(modifier = Modifier.width(8.dp))
-                    BetaBadge()
-                    Spacer(modifier = Modifier.weight(1f))
-                    BouncyIconButton(
-                        onClick = { showCompressionInfoDialog = true },
-                        modifier = Modifier.size(28.dp)
-                    ) {
-                        Icon(Icons.Default.Info, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(18.dp))
-                    }
-                }
-                Spacer(modifier = Modifier.height(4.dp))
-                Text(
-                    stringResource(R.string.settings_auto_compression_desc),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-                Spacer(modifier = Modifier.height(12.dp))
-                TextToggleGroup(
-                    selectedIndex = autoCompressionMode,
-                    onSelect = { viewModel.saveAutoCompressionMode(it) },
-                    labels = listOf(
-                        stringResource(R.string.settings_compression_off),
-                        stringResource(R.string.settings_compression_balanced),
-                        stringResource(R.string.settings_compression_max)
-                    ),
-                    modifier = Modifier.fillMaxWidth()
-                )
-
-                SectionRowDivider()
+                // Runa 1.0.5: sin "Compresión": solo servía para el límite de subida a Gemini/Groq (nube).
 
                 SettingsSwitchRow(
                     title = stringResource(R.string.settings_native_picker),

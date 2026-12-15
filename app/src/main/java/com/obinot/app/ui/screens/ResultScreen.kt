@@ -1148,7 +1148,7 @@ fun ResultScreen(
                                             )
                                         }
 
-                                        if (showAnalyzeChip) {
+                                        if (false && showAnalyzeChip) { // Runa 1.0.5: sustituido por los modos
                                             Box(
                                                 modifier = Modifier
                                                     .fillMaxWidth()
@@ -1180,41 +1180,6 @@ fun ResultScreen(
                                         val hasSummary = !note!!.summary.isNullOrEmpty()
                                         val hasRawText = note!!.rawText.isNotBlank()
                                             && note!!.rawText != AudioRecorderManager.PENDING_TRANSCRIPTION
-                                        if (hasSummary && hasRawText && !isLoading && !isEditMode) {
-                                            SingleChoiceSegmentedButtonRow(
-                                                modifier = Modifier
-                                                    .fillMaxWidth()
-                                                    .padding(horizontal = 16.dp, vertical = 8.dp)
-                                            ) {
-                                                SegmentedButton(
-                                                    shape = SegmentedButtonDefaults.itemShape(index = 0, count = 2),
-                                                    onClick = { forceTranscript = false },
-                                                    selected = !forceTranscript,
-                                                    icon = {
-                                                        Icon(
-                                                            Icons.Default.AutoAwesome,
-                                                            contentDescription = null,
-                                                            modifier = Modifier.size(16.dp)
-                                                        )
-                                                    },
-                                                    label = { Text(stringResource(R.string.result_tab_summary)) }
-                                                )
-                                                SegmentedButton(
-                                                    shape = SegmentedButtonDefaults.itemShape(index = 1, count = 2),
-                                                    onClick = { forceTranscript = true },
-                                                    selected = forceTranscript,
-                                                    icon = {
-                                                        Icon(
-                                                            Icons.Default.Description,
-                                                            contentDescription = null,
-                                                            modifier = Modifier.size(16.dp)
-                                                        )
-                                                    },
-                                                    label = { Text(stringResource(R.string.result_tab_transcript)) }
-                                                )
-                                            }
-                                        }
-
                                     // Runa 1.0.3: chat de la nota a la vista (antes solo en el menú ⋮).
                                     if (!isLoading && note!!.rawText.isNotBlank() &&
                                         note!!.rawText != AudioRecorderManager.PENDING_TRANSCRIPTION
@@ -1233,22 +1198,39 @@ fun ResultScreen(
                                             Spacer(modifier = Modifier.width(8.dp))
                                             Text(stringResource(R.string.result_chat_button))
                                         }
-                                        // Runa 1.0.4: rehacer solo esta nota con otro modo.
+                                    }
+                                    // Runa 1.0.5: modos a petición. Cada uno se genera una vez y queda guardado.
+                                    if (!isLoading && hasRawText && !isEditMode &&
+                                        !note!!.rawText.startsWith(AudioRecorderManager.PHONE_TRANSCRIPTION_MARKER)
+                                    ) {
+                                        val shownTask = com.obinot.app.data.AiCache.taskOf(note!!.summary)
+                                        val doneTasks = com.obinot.app.data.AiCache.cachedTasks(note)
+                                        val onText = forceTranscript || !hasSummary || shownTask == null
                                         Row(
                                             verticalAlignment = Alignment.CenterVertically,
                                             horizontalArrangement = Arrangement.spacedBy(6.dp),
                                             modifier = Modifier
                                                 .fillMaxWidth()
-                                                .padding(horizontal = 16.dp)
+                                                .padding(horizontal = 16.dp, vertical = 4.dp)
                                                 .horizontalScroll(rememberScrollState())
                                         ) {
-                                            Text(
-                                                "Rehacer como:",
-                                                style = MaterialTheme.typography.labelMedium,
-                                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                            FilterChip(
+                                                selected = onText,
+                                                onClick = { forceTranscript = true },
+                                                label = { Text("📄 Texto") }
                                             )
-                                            listOf("✏️ Corregir", "📝 Resumir", "🔍 Analizar").forEachIndexed { i, label ->
-                                                AssistChip(onClick = { viewModel.redoAs(i) }, label = { Text(label) })
+                                            listOf("✏️ Corregido", "📝 Resumen", "🔍 Análisis").forEachIndexed { i, label ->
+                                                FilterChip(
+                                                    selected = !onText && shownTask == i,
+                                                    onClick = { forceTranscript = false; viewModel.showMode(i) },
+                                                    label = { Text(if (i in doneTasks) "$label ✓" else label) }
+                                                )
+                                            }
+                                            if (!onText) {
+                                                AssistChip(
+                                                    onClick = { viewModel.regenerate() },
+                                                    label = { Text("↻ Rehacer") }
+                                                )
                                             }
                                         }
                                     }

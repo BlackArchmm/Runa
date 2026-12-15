@@ -52,7 +52,7 @@ object LocalNotes {
 
     /** true si Resumir/Analizar van a usar el 4B (sabe reformular sin invertir el sentido). */
     private fun fluent(ctx: Context): Boolean =
-        LocalModels.textModelFor(ctx, quality = true).bytes >= LocalModels.QWEN_4B.bytes
+        LocalModels.textModelFor(ctx, quality = true).rank >= LocalModels.QWEN_4B.rank
 
     private fun rules(ctx: Context) = if (fluent(ctx)) GROUND_RULES_FLUENT else GROUND_RULES
 
@@ -67,7 +67,9 @@ object LocalNotes {
         ctx: Context, raw: String, language: String, task: Int, format: Int,
         onStatus: (String) -> Unit = {},
         /** Cuándo se grabó la nota: las fechas relativas ("mañana") se resuelven respecto a ese día. */
-        recordedAt: Long = System.currentTimeMillis()
+        recordedAt: Long = System.currentTimeMillis(),
+        /** Runa 1.0.5: recibe la extracción estructurada para guardarla (Resumen y Análisis salen de ella). */
+        onStructured: (StructuredNotes.Notes) -> Unit = {}
     ): String {
         LocalAi.cancelRequested = false
         status = onStatus
@@ -86,6 +88,7 @@ object LocalNotes {
         if (task != 0 && words >= MIN_WORDS_TO_SUMMARIZE && text.length <= SINGLE_PASS_CHARS) {
             status(if (task == 1) "Resumiendo…" else "Analizando…")
             val notes = StructuredNotes.extract(ctx, text, language, recordedAt)
+            notes?.let(onStructured)
             val md = notes?.let {
                 if (task == 1) StructuredNotes.renderSummary(it, language) else StructuredNotes.renderAnalysis(it, language)
             }
@@ -179,6 +182,7 @@ object LocalNotes {
 Task: fix punctuation, capitalization and obvious speech-to-text mistakes, and remove filler words and false starts. Keep ALL the content and the speaker's own words. The result must be about the same length as the input, never longer.
 $layout
 Write in $language.
+${LocalModels.vocabularyHint(ctx)}
 
 $GROUND_RULES"""
         val parts = splitChunks(text, CHUNK_CHARS)
@@ -330,10 +334,13 @@ Write in $language. Use ONLY what is explicitly said in this part. Output only t
      * [quality] = usar el modelo grande (el mismo que usará Resumir/Analizar justo después): así no se
      * carga el 2B para el título y luego se descarga para cargar el 4B (ahorra una carga de modelo).
      */
-    fun title(ctx: Context, text: String, quality: Boolean = false): String? {
-        val system = """Write a title of 2 to 5 words for this voice note, in the same language as the text.
-Use only what the text is about. Output ONLY the title: no quotes, no final period, no emojis."""
-        val out = LocalAi.generate(ctx, system, text.take(1500), maxTokens = 24, s = Sampling(0.2f, 0.8f, 20, 0f), quality = quality)
+    fun title(ctx: Context, text: String, quality: Boolean = false, language: String? = null): String? {
+        // El modelo pequeño tiende a titular en inglés: se le dice el idioma y que use palabras de la nota.
+        val lang = language ?: "the same language as the text"
+        val system = """Write a title of 2 to 5 words for this voice note, written in $lang.
+Build it from words that appear in the note itself; do not translate it. Use only what the text is about.
+Output ONLY the title: no quotes, no final period, no emojis."""
+        val out = LocalAi.generate(ctx, system, "Voice note:\n" + text.take(1500), maxTokens = 24, s = Sampling(0.2f, 0.8f, 20, 0f), quality = quality)
         return out.lineSequence().firstOrNull { it.isNotBlank() }
             ?.trim()?.trim('"', '\'', '«', '»', '*', '#', ' ')?.removeSuffix(".")
             ?.take(80)?.ifBlank { null }

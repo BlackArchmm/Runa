@@ -30,7 +30,7 @@ object NativeWhisper {
     @JvmStatic external fun nativeLoad(model: String): Long
     @JvmStatic external fun nativeCancel(handle: Long)
     @JvmStatic external fun nativeFree(handle: Long)
-    @JvmStatic external fun nativeTranscribe(handle: Long, pcm16k: FloatArray, language: String, nThreads: Int): ByteArray
+    @JvmStatic external fun nativeTranscribe(handle: Long, pcm16k: FloatArray, language: String, prompt: String, nThreads: Int): ByteArray
 }
 
 /** The engines are built for 64-bit ARM with ARMv8.2 dot product and half-precision maths. */

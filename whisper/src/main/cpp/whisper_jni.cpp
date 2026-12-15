@@ -81,7 +81,7 @@ Java_com_obinot_app_ai_NativeWhisper_nativeFree(JNIEnv *, jclass, jlong h) {
 
 /** Transcribes PCM; returns "lang\n" followed by the text, as UTF-8 bytes. language "auto" detects. */
 JNIEXPORT jbyteArray JNICALL
-Java_com_obinot_app_ai_NativeWhisper_nativeTranscribe(JNIEnv * env, jclass, jlong h, jfloatArray jpcm, jstring jlang, jint n_threads) {
+Java_com_obinot_app_ai_NativeWhisper_nativeTranscribe(JNIEnv * env, jclass, jlong h, jfloatArray jpcm, jstring jlang, jstring jprompt, jint n_threads) {
     auto * e = reinterpret_cast<Engine *>(h);
     if (!e) { throw_rt(env, "The speech model isn't loaded."); return nullptr; }
     e->cancel.store(false);
@@ -91,6 +91,10 @@ Java_com_obinot_app_ai_NativeWhisper_nativeTranscribe(JNIEnv * env, jclass, jlon
     const char * lc = env->GetStringUTFChars(jlang, nullptr);
     std::string lang(lc);
     env->ReleaseStringUTFChars(jlang, lc);
+    // Runa 1.0.5: "palabras que uso" como pista para Whisper (firmware, nombres...).
+    const char * pc = env->GetStringUTFChars(jprompt, nullptr);
+    std::string prompt(pc);
+    env->ReleaseStringUTFChars(jprompt, pc);
 
     whisper_full_params wp = whisper_full_default_params(WHISPER_SAMPLING_GREEDY);
     wp.n_threads = n_threads;
@@ -101,6 +105,7 @@ Java_com_obinot_app_ai_NativeWhisper_nativeTranscribe(JNIEnv * env, jclass, jlon
     wp.print_special = false;
     wp.print_timestamps = false;
     wp.no_context = true;
+    wp.initial_prompt = prompt.empty() ? nullptr : prompt.c_str();
     wp.abort_callback = abort_cb;
     wp.abort_callback_user_data = e;
 

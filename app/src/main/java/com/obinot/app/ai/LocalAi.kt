@@ -214,12 +214,19 @@ object LocalAi {
     }
 
     // ---------- Texto ----------
-    /** Prompt con la plantilla de chat de Qwen3.5 y el modo "thinking" apagado. */
-    fun chatPrompt(system: String, user: String): String = buildString {
+    /** Prompt con la plantilla de chat del modelo (Qwen3.5 o Gemma 4) y el modo "thinking" apagado. */
+    fun chatPrompt(system: String, user: String, gemma: Boolean = false): String = if (gemma) buildString {
+        // Gemma 4: <|turn>rol … <turn|>. Sin <|think|> en el sistema = sin razonamiento. El BOS lo pone el tokenizador.
+        append("<|turn>system\n").append(system.trim()).append("<turn|>\n")
+        append("<|turn>user\n").append(user.trim()).append("<turn|>\n")
+        append("<|turn>model\n")
+    } else buildString {
         append("<|im_start|>system\n").append(system.trim()).append("<|im_end|>\n")
         append("<|im_start|>user\n").append(user.trim()).append("<|im_end|>\n")
         append("<|im_start|>assistant\n<think>\n\n</think>\n\n")
     }
+
+    private val GEMMA_THOUGHT = Regex("<\\|channel>.*?<channel\\|>", RegexOption.DOT_MATCHES_ALL)
 
     /** Texto entra, texto sale. */
     fun generate(
@@ -242,12 +249,14 @@ object LocalAi {
         try {
             val t0 = SystemClock.elapsedRealtime()
             val out = NativeLlama.nativeGenerate(
-                handle, chatPrompt(system, user).toByteArray(Charsets.UTF_8), null, 0, 0, maxTokens,
+                handle, chatPrompt(system, user, llamaModelId?.startsWith("gemma") == true).toByteArray(Charsets.UTF_8), null, 0, 0, maxTokens,
                 s.temp, s.topP, s.topK, s.presencePenalty, grammar?.toByteArray(Charsets.UTF_8)
             )
             val ms = SystemClock.elapsedRealtime() - t0
             Log.i(TAG, "texto [$llamaModelId${if (quality) ", calidad" else ""}]: $ms ms; ${memLine()}")
-            val text = String(out, Charsets.UTF_8).replace("<think>", "").replace("</think>", "").trim()
+            val text = String(out, Charsets.UTF_8).replace("<think>", "").replace("</think>", "")
+                // Gemma 4 puede abrir un canal de pensamiento aunque no se le pida: fuera.
+                .replace(GEMMA_THOUGHT, "").replace("<turn|>", "").trim()
             recordSpeed(ctx, llamaModelId, text.length, ms)
             return text
         } catch (e: RuntimeException) {
@@ -284,7 +293,7 @@ object LocalAi {
         busyHandle = handle to "whisper"
         try {
             val t0 = SystemClock.elapsedRealtime()
-            val raw = String(NativeWhisper.nativeTranscribe(handle, pcm, language, threads(ctx)), Charsets.UTF_8)
+            val raw = String(NativeWhisper.nativeTranscribe(handle, pcm, language, LocalModels.whisperPrompt(ctx), threads(ctx)), Charsets.UTF_8)
             Log.i(TAG, "voz: ${pcm.size / AudioDecode.RATE} s de audio en ${SystemClock.elapsedRealtime() - t0} ms; ${memLine()}")
             val body = raw.substringAfter('\n', "")
             val segs = body.substringAfter('\u001E', "").split('\u001F').mapNotNull { line ->

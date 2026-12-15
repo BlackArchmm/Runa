@@ -27,6 +27,7 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -234,6 +235,23 @@ fun LocalAiSettingsContent() {
                 )
             }
         }
+        Spacer(Modifier.height(12.dp))
+
+        // ---------- Palabras que uso (Runa 1.0.5) ----------
+        Text("Palabras que usas", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
+        Text(
+            "Separadas por comas: nombres, marcas o palabras técnicas que la transcripción escribe mal (firmware, Callosa…). Se usan al transcribir y en ✏️ Corregido.",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        Spacer(Modifier.height(6.dp))
+        var vocab by remember { mutableStateOf(LocalModels.vocabulary(context)) }
+        OutlinedTextField(
+            value = vocab,
+            onValueChange = { vocab = it; LocalModels.setVocabulary(context, it) },
+            placeholder = { Text("Ej.: firmware, Runa, OnePlus") },
+            modifier = Modifier.fillMaxWidth()
+        )
         Spacer(Modifier.height(12.dp))
 
         // ---------- Notas cortas ----------
