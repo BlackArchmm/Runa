@@ -6,7 +6,7 @@
 
 <p align="center">
   <strong>Notas de voz con IA que vive en tu móvil.</strong><br>
-  Graba, transcribe, ordena, resume y analiza — <em>sin internet, sin cuentas, sin API keys</em>.
+  Graba, transcribe, corrige, resume, analiza y pregunta a tus notas — <em>sin internet, sin cuentas, sin API keys</em>.
 </p>
 
 <p align="center">
@@ -17,9 +17,11 @@
 </p>
 
 <p align="center">
+  <img src="https://img.shields.io/badge/versi%C3%B3n-1.0.5-orange?style=flat-square" />
   <img src="https://img.shields.io/badge/Kotlin-Jetpack%20Compose-7f52ff?style=flat-square&logo=kotlin&logoColor=white" />
-  <img src="https://img.shields.io/badge/llama.cpp-Qwen3.5-orange?style=flat-square" />
+  <img src="https://img.shields.io/badge/llama.cpp-Qwen3.5%20%C2%B7%20Gemma%204-orange?style=flat-square" />
   <img src="https://img.shields.io/badge/whisper.cpp-Whisper-yellow?style=flat-square" />
+  <img src="https://img.shields.io/badge/sherpa--onnx-Parakeet%20v3-76b900?style=flat-square" />
   <img src="https://img.shields.io/badge/Material%203-Expressive-6750a4?style=flat-square" />
 </p>
 
@@ -27,7 +29,7 @@
 
 ## 🌳 ¿Qué es Runa?
 
-Runa convierte lo que dices en **notas limpias en Markdown**. Toda la inteligencia artificial —el reconocimiento de voz y el modelo de lenguaje— **se ejecuta en la CPU de tu móvil**. Tus grabaciones y tus notas **nunca salen del dispositivo**.
+Runa convierte lo que dices en **notas limpias en Markdown**. Toda la inteligencia artificial —el reconocimiento de voz, el modelo de lenguaje y la búsqueda— **se ejecuta en la CPU de tu móvil**. Tus grabaciones y tus notas **nunca salen del dispositivo**.
 
 > [!NOTE]
 > Runa es un fork de **[Obinot](https://github.com/LexicoON/Obinot)** (a su vez fork de **[Binot](https://github.com/DENSLnetion/Binot)**) que sustituye la IA en la nube (Gemini/Groq) por el motor local de **[Open Essential](https://github.com/X0D4N/Open-Essential)** (`llama.cpp` + `whisper.cpp`). Gracias a sus autores. ❤️
@@ -38,19 +40,24 @@ Runa convierte lo que dices en **notas limpias en Markdown**. Toda la inteligenc
 
 | | Función | Detalle |
 |:---:|---|---|
-| 🎙️ | **Grabación** | En segundo plano, con forma de onda en vivo |
-| 🧠 | **Transcripción local** | Whisper (small o large-v3 turbo), con idioma configurable |
-| ✏️ | **Ordenar** | Corrige puntuación, mayúsculas y muletillas sin cambiar tus palabras |
-| 📝 | **Resumir** | Lo importante, con **quién, cuándo y la conclusión** |
-| 🧭 | **Analizar** | Puntos principales · Decisiones · Tareas · Tono (solo las secciones con contenido) |
-| 💬 | **Chat con la nota** | Pregunta sobre lo que grabaste |
-| 🤖 | **Modelo según la tarea** | Rápido (2B) para títulos y chat; el más grande descargado (4B) para ordenar, resumir y analizar |
-| 🛡️ | **Anti-invención** | Prompts pensados para modelos pequeños: negaciones exactas, nada de datos inventados, filtro anti-bucles |
-| 📝 | **Notas cortas** | Por debajo de 30/60/100 palabras solo se ordenan (con aviso opcional) |
-| 📊 | **Progreso y cancelar** | *"Cargando modelo…"*, *"Leyendo parte 2 de 4…"* y botón **Cancelar** |
-| 🔋 | **Ahorro de RAM** | Los modelos se liberan solos tras 90 s sin uso |
+| 🎙️ | **Grabación** | En segundo plano, con forma de onda en vivo. Al grabar **solo se transcribe**: nada se procesa sin que lo pidas |
+| 🧠 | **Transcripción local** | **Parakeet v3** (muy rápido) o **Whisper** (small / large-v3 turbo), con idioma configurable |
+| 📝 | **Palabras que usas** | Nombres, marcas y palabras técnicas que la transcripción escribía mal (*firmware*, *Callosa*…) |
+| 🎛️ | **Modos a petición** | Dentro de cada nota: 📄 **Texto** · ✏️ **Corregido** · 📝 **Resumen** · 🔍 **Análisis**. Cada modo se genera **una vez y se guarda** (✓); ↻ **Rehacer** si no te convence |
+| ✏️ | **Corregido** | Puntuación, mayúsculas, muletillas y palabras mal oídas, sin cambiar lo que dijiste |
+| 📝 | **Resumen** | Lo esencial + **Lista**, **Tareas** (con día y hora) y **Citas y planes** |
+| 🔍 | **Análisis** | Lo más importante · Resumen · Puntos principales · Lista · Tareas · Citas (solo las secciones con contenido) |
+| 📅 | **Fechas que entienden** | "mañana", "el lunes", planes seguidos, "todo en un día", y de madrugada "mañana" es el día que empieza |
+| 💬 | **Pregunta a esta nota** | Chat sobre lo que grabaste |
+| 🔎 | **Pregunta a tus notas** | Chat con **todas** tus notas: busca por **significado** y por fechas, cita de qué nota sale cada dato [1] [2] |
+| 🤖 | **Modelo según la tarea** | El rápido para títulos y chat de nota; **el mejor descargado** para Corregido, Resumen, Análisis y el chat general |
+| 🛡️ | **Anti-invención** | Extracción estructurada con gramática, primera persona, sin duplicados ni lugares inventados, filtro anti-bucles |
+| 📊 | **Progreso y cancelar** | Notificación mientras procesa, contador de tiempo y botón **Cancelar** |
+| 🐢 | **Móviles modestos** | Hilos según los núcleos rápidos, aviso si va lento y opción de pasar al modelo rápido |
+| 🔋 | **Ahorro de RAM** | Cada motor se libera al terminar; los modelos se descargan solos tras 90 s sin uso |
 | 🏷️ | **Organización** | Etiquetas de colores, búsqueda de texto completo, papelera, copias de seguridad |
-| ☁️ | **Nube opcional** | Gemini/Groq siguen disponibles si los activas tú (*IA en la nube (opcional)*) |
+| 📦 | **Formato `.runa`** | Comparte una nota con su audio, su fecha y sus modos guardados (importa también `.binot`) |
+| ☁️ | **Nube opcional** | Gemini/Groq siguen disponibles solo si los configuras tú (*IA en la nube (opcional)*) |
 
 ---
 
@@ -58,16 +65,33 @@ Runa convierte lo que dices en **notas limpias en Markdown**. Toda la inteligenc
 
 Se descargan **una vez** desde *Ajustes → IA local* (o en la bienvenida). Cada fichero se verifica por **tamaño y SHA-256**.
 
-| Tipo | Modelo | Tamaño | Uso |
+### 📝 Texto (`llama.cpp`, GGUF Q4_K_M)
+
+| Modelo | Tamaño | Para quién |
+|---|:---:|---|
+| Qwen3.5 0.8B | 533 MB | Móviles con poca RAM |
+| **Qwen3.5 2B** ⭐ | 1,3 GB | Equilibrio calidad/velocidad |
+| Gemma 4 E2B | 3,1 GB | Muy bueno en español; 6 GB de RAM o más |
+| Qwen3.5 4B | 2,7 GB | Mejores resúmenes; 8 GB de RAM o más |
+| **Gemma 4 E4B** 🏆 | 5,0 GB | Máxima calidad; móviles potentes (12 GB de RAM o más) |
+
+### 🎙️ Voz
+
+| Modelo | Motor | Tamaño | Para quién |
 |---|---|:---:|---|
-| 📝 Texto | **Qwen3.5 2B** Q4_K_M ⭐ | 1,3 GB | Títulos, chat, notas cortas |
-| 📝 Texto | **Qwen3.5 4B** Q4_K_M | 2,7 GB | Ordenar, resumir, analizar (recomendado con 8 GB+ de RAM) |
-| 📝 Texto | Qwen3.5 0.8B Q4_K_M | 533 MB | Móviles con poca RAM |
-| 🎙️ Voz | **Whisper small** q5_1 ⭐ | 190 MB | Transcripción multilingüe |
-| 🎙️ Voz | Whisper large-v3 turbo q5_0 | 574 MB | Más precisión con ruido o acentos |
+| **Whisper small** ⭐ | whisper.cpp | 190 MB | Ligero y multilingüe |
+| Whisper large-v3 turbo | whisper.cpp | 574 MB | Más preciso con ruido o acentos |
+| **Parakeet v3** ⚡ | sherpa-onnx | 670 MB | Mucho más rápido; ideal para móviles modestos (no usa *Palabras que usas*) |
+
+### 🔎 Búsqueda (opcional)
+
+| Modelo | Tamaño | Qué hace |
+|---|:---:|---|
+| EmbeddingGemma 300M (Q8) | 333 MB | Que *Pregunta a tus notas* encuentre notas aunque uses otras palabras |
 
 > [!TIP]
-> Con **2B + 4B + Whisper small** (~4,2 GB) tienes lo mejor: rapidez en lo ligero y fidelidad en lo importante.
+> **Móvil modesto:** Parakeet v3 + Qwen3.5 2B (o Gemma 4 E2B).
+> **Móvil potente:** Parakeet v3 o Whisper turbo + Gemma 4 E4B + EmbeddingGemma.
 
 > [!IMPORTANT]
 > Requiere un procesador **ARM de 64 bits con `dotprod` y `fp16`** (prácticamente cualquier móvil de gama media/alta desde 2019).
@@ -79,7 +103,8 @@ Se descargan **una vez** desde *Ajustes → IA local* (o en la bienvenida). Cada
 | | |
 |---|---|
 | 🎙️ Audio | Se procesa en el móvil y se guarda en el almacenamiento privado de la app |
-| 🧠 IA | `llama.cpp` / `whisper.cpp` en la CPU. **Sin servidores** |
+| 🧠 IA | `llama.cpp`, `whisper.cpp` y `sherpa-onnx` en la CPU. **Sin servidores** |
+| 🚫 Reconocedor del teléfono | **No se usa** (Runa ya no tiene *Modo rápido* ni *texto en vivo*) |
 | 🌐 Internet | Solo para **descargar modelos** (Hugging Face) y **buscar actualizaciones** (GitHub). Nunca para tus notas |
 | ☁️ Nube | Desactivada por defecto. Solo si tú configuras una API key y apagas *Usar IA local* |
 
@@ -91,7 +116,7 @@ Se descargan **una vez** desde *Ajustes → IA local* (o en la bienvenida). Cada
 2. Instálalo y sigue la bienvenida: en **"IA en tu móvil"** pulsa *Descargar modelos recomendados*.
 3. ¡Graba tu primera nota! (funciona en modo avión ✈️)
 
-Las actualizaciones se avisan dentro de la app: *Ajustes → Actualizaciones*.
+Las actualizaciones se avisan dentro de la app: *Ajustes → Actualizaciones*. Se instalan **encima** sin perder notas.
 
 ---
 
@@ -112,6 +137,9 @@ bash tools/fetch-engines.sh          # llama.cpp + whisper.cpp fijados y verific
 ./gradlew assembleDebug
 ```
 
+> [!NOTE]
+> `sherpa-onnx` (Parakeet) va como AAR oficial en `app/libs/sherpa-onnx-1.13.5.aar` (incluido en el repo).
+
 > [!WARNING]
 > El **release** se firma con `keystore.properties` (no incluido en el repo). Sin él, usa `assembleDebug`.
 
@@ -121,11 +149,13 @@ bash tools/fetch-engines.sh          # llama.cpp + whisper.cpp fijados y verific
 
 | Capa | Ficheros |
 |---|---|
-| 🧩 Motores nativos (JNI) | `app/src/main/cpp/llama_jni.cpp`, `whisper/src/main/cpp/whisper_jni.cpp` |
-| 🧠 IA local | `ai/LocalAi.kt` (carga/descarga de motores), `ai/LocalNotes.kt` (prompts, troceado, anti-bucle) |
+| 🧩 Motores nativos (JNI) | `app/src/main/cpp/llama_jni.cpp` (texto + embeddings), `whisper/src/main/cpp/whisper_jni.cpp` |
+| 🎙️ Voz | `ai/LocalAi.kt` (Whisper), `ai/Parakeet.kt` (sherpa-onnx) |
+| 🧠 Texto | `ai/LocalNotes.kt` (prompts, troceado, anti-bucle), `ai/StructuredNotes.kt` (Resumen/Análisis con gramática JSON) |
+| 🔎 Chat y búsqueda | `ai/NotesAssistant.kt` (Pregunta a tus notas), `ai/NoteEmbeddings.kt` (búsqueda por significado) |
+| 💾 Modos guardados | `data/AiCache.kt` (Corregido/Resumen/Análisis por nota) |
 | 📦 Modelos | `ai/LocalModels.kt` (catálogo, descargas, SHA-256), `ai/ModelDownloadService.kt` |
-| 🔌 Integración | `data/providers/LocalProvider.kt` dentro del `ProviderRouter` de Obinot |
-| ⚙️ UI | `ui/screens/LocalAiSettings.kt` (Ajustes → IA local y bienvenida) |
+| ⚙️ UI | `ui/screens/ResultScreen.kt` (modos), `ui/screens/LocalAiSettings.kt` (Ajustes → IA local) |
 
 El registro detallado de cómo se construyó, paso a paso, está en **[`LOCAL.md`](LOCAL.md)**.
 
@@ -139,8 +169,11 @@ El registro detallado de cómo se construyó, paso a paso, está en **[`LOCAL.md
 | [Obinot](https://github.com/LexicoON/Obinot) / [Binot](https://github.com/DENSLnetion/Binot) | MIT | [`LICENSE-OBINOT`](LICENSE-OBINOT) · [`README-OBINOT.md`](README-OBINOT.md) |
 | [Open Essential](https://github.com/X0D4N/Open-Essential) | MIT | [`LICENSE-OPEN-ESSENTIAL`](LICENSE-OPEN-ESSENTIAL) |
 | llama.cpp · whisper.cpp | MIT | [`NOTICES-OPEN-ESSENTIAL`](NOTICES-OPEN-ESSENTIAL) |
+| [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx) (k2-fsa) | Apache-2.0 | `app/libs/` |
 | Qwen3.5 (Alibaba Cloud) | Apache-2.0 | Se descarga aparte |
+| Gemma 4 · EmbeddingGemma (Google) | Ver su ficha en Hugging Face | Se descargan aparte |
 | Whisper (OpenAI) | MIT | Se descarga aparte |
+| Parakeet TDT 0.6B v3 (NVIDIA) | CC-BY-4.0 | Se descarga aparte |
 
 ---
 
@@ -148,7 +181,9 @@ El registro detallado de cómo se construyó, paso a paso, está en **[`LOCAL.md
 
 - [ ] Instalar el APK desde **Releases**
 - [ ] Bienvenida → **Descargar modelos recomendados**
-- [ ] (Opcional) *Ajustes → IA local* → descargar **Qwen3.5 4B**
-- [ ] *Ajustes → IA local* → **Idioma en el que hablas**
-- [ ] *Ajustes → Procesamiento con IA* → elegir **Ordenar / Resumir / Analizar** y formato
-- [ ] Grabar una nota en ✈️ modo avión y comprobar que todo funciona en local
+- [ ] *Ajustes → IA local* → elegir **modelo de voz** (Parakeet v3 si tu móvil es modesto)
+- [ ] (Opcional) descargar un modelo de texto mejor: **Gemma 4 E2B / E4B** o **Qwen3.5 4B**
+- [ ] (Opcional) descargar **EmbeddingGemma** para la búsqueda por significado
+- [ ] *Ajustes → IA local* → **Idioma en el que hablas** y **Palabras que usas**
+- [ ] **Probar motor**
+- [ ] Grabar una nota en ✈️ modo avión, abrirla y tocar **📝 Resumen**
